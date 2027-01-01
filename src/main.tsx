@@ -538,7 +538,17 @@ function App() {
     [settings, openSettings] = useState(false),
     [help, toggle] = useState(false),
     [muted, silence] = useState(false),
+    [step, progress] = useState("Loading dictionary…"),
+    [slow, setSlow] = useState(false),
     [fail, failed] = useState(false);
+  useEffect(() => {
+    if (v) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(timer);
+  }, [!!v]);
   useEffect(() => {
     if (v?.world.phase !== "ready" || v.host !== v.me) openSettings(false);
   }, [v?.world.phase, v?.host, v?.me]);
@@ -558,21 +568,33 @@ function App() {
     let live = true;
     window.addEventListener("pointerdown", unlockSound);
     window.addEventListener("keydown", unlockSound);
-    fetch("./words.txt")
+    game.current = play(
+      dict.current,
+      show,
+      (m) => {
+        hidden = m;
+        muteSound(hidden || quiet);
+      },
+      window,
+      progress,
+    );
+    const controller = new AbortController();
+    fetch("./words.txt", { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw Error();
         return r.text();
       })
       .then((raw) => {
         if (!live) return;
-        dict.current = new Set(raw.trim().split("\n"));
-        game.current = play(dict.current, show, (m) => {
-          hidden = m;
-          muteSound(hidden || quiet);
-        });
+        for (const word of raw.trim().split(/\r?\n/)) dict.current.add(word);
+        if (!dict.current.has("party")) throw Error("Dictionary unavailable");
+        game.current?.dictionaryReady();
       })
-      .catch(() => failed(true));
+      .catch(() => {
+        if (live) failed(true);
+      });
     return () => {
+      controller.abort();
       live = false;
       window.removeEventListener("pointerdown", unlockSound);
       window.removeEventListener("keydown", unlockSound);
@@ -626,9 +648,20 @@ function App() {
           <Board v={v} words={dict.current} act={(w) => game.current?.act(w)} />
         )
       ) : (
-        <p className="loading">
-          {fail ? "Could not load game. Refresh to retry." : "Connecting…"}
-        </p>
+        <div className="loading" role="status">
+          <p>{fail ? "Could not load the dictionary." : step}</p>
+          {(slow || fail) && (
+            <>
+              <p>Close WordFuse and open it again from the App Store.</p>
+              <button
+                className="again"
+                onClick={() => window.location.reload()}
+              >
+                Reload
+              </button>
+            </>
+          )}
+        </div>
       )}
       {settings && v && (
         <div className="overlay" onClick={() => openSettings(false)}>

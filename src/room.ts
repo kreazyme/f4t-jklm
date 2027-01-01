@@ -22,6 +22,7 @@ export function play(
   render: (v: View | null) => void,
   mute: (m: boolean) => void,
   win = window,
+  progress: (step: string) => void = () => {},
 ) {
   const local = win.parent === win;
   let room: Room,
@@ -101,12 +102,19 @@ export function play(
     room.broadcast({ t: "CAND", term, rev });
   }
   function update(r: Room, cmd: string) {
-    if (cmd === "DISPLAY_MODE") return;
+    if (!room || cmd === "DISPLAY_MODE") return;
     room = r;
     if (host && !ids().includes(host)) electHost();
     else reconcile();
   }
+  let pending: Room | undefined;
   function start(r: Room) {
+    if (!words.size) {
+      pending = r;
+      progress("Loading dictionary…");
+      return;
+    }
+    progress("Syncing Free4Talk room…");
     room = r;
     started = asked = now();
     if (local) {
@@ -181,7 +189,7 @@ export function play(
     publish();
   }
   function receive(from: string, d: any) {
-    if (!ids().includes(from) || typeof d.t !== "string") return;
+    if (!room || !ids().includes(from) || typeof d.t !== "string") return;
     const time = now(),
       rate = (rates.get(from) || []).filter((t) => time - t < 1000);
     // Host snapshots aggregate simultaneous lobby actions from up to 16 seats.
@@ -285,7 +293,10 @@ export function play(
     if (previousTick && t - previousTick > 7500) recoveryUntil = t + 3500;
     previousTick = t;
     if (!s) {
-      if (t - asked > 650 && t - started < 2400) {
+      if (
+        (t - asked > 650 && t - started < 2400) ||
+        (t - started >= 2400 && t - asked > 4000 && t - started < 30000)
+      ) {
         room.broadcast({ t: "WHO" });
         asked = t;
       }
@@ -329,7 +340,9 @@ export function play(
       room.broadcast({ t: "WHO" });
     }
   }
-  const adapter = local ? null : connect({ start, update, receive, mute }, win);
+  const adapter = local
+    ? null
+    : connect({ start, update, receive, mute, progress }, win);
   if (local)
     start({
       me: { id: "1" },
@@ -340,6 +353,12 @@ export function play(
     });
   const timer = setInterval(tick, 100);
   return {
+    dictionaryReady() {
+      if (!pending) return;
+      const r = pending;
+      pending = undefined;
+      start(r);
+    },
     configure(seconds: number, count: number) {
       if (
         !s ||

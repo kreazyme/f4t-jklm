@@ -31,7 +31,11 @@ try {
     const profile = (id) => ({ id, role: id === "a" ? "OWNER" : "GUEST" });
     function sync() {
       for (const id of live)
-        send(id, "PARTICIPANT_LIST", [...live].map(profile));
+        send(
+          id,
+          "PARTICIPANT_LIST",
+          [...live].filter((peer) => peer !== id).map(profile),
+        );
     }
     window.populate = () => {
       for (let i = live.size; i < 16; i++) live.add("extra" + i);
@@ -90,6 +94,12 @@ try {
   for (const id of "abc") {
     await add(id);
     await frame(id).getByText("Game lobby").waitFor();
+    if (id === "a") {
+      assert(
+        await frame(id).getByRole("button", { name: "Start" }).isDisabled(),
+      );
+      assert.equal(await frame(id).locator(".member").count(), 1);
+    }
   }
   await frame("a").getByLabel("Game settings").click();
   await frame("a").getByRole("button", { name: "30s" }).click();
