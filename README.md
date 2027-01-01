@@ -1,19 +1,120 @@
 # WordFuse
 
-React, TypeScript, Vite. Chạy Node 20.19+ với npm ci rồi npm run dev. Bản tĩnh dùng npm run build và phục vụ dist/ qua npm run preview ở http://localhost:8080/. Nếu cổng đã bận hãy dùng URL Vite in ra.
+Game tìm từ tiếng Anh theo lượt, viết bằng React, TypeScript và Vite. Chơi chung máy với 2–4 người hoặc chơi trong phòng Free4Talk với 2–16 người.
 
-Mở trực tiếp để chơi 2–4 người chung máy. Nhấn biểu tượng thanh trượt trước khi nhập từ đầu tiên để chọn số người và thời gian. Trong Free4Talk chỉ host được đổi thời gian, số người lấy từ danh sách mở app. Trong phòng Free4Talk thêm ?app-store-dev=true vào URL, mở App Store → Add New App → http://localhost:8080/. Để thử trên hai máy cần host bản tĩnh tại URL GitHub Pages cùng truy cập được. Nếu Chrome chặn localhost, kiểm tra quyền Local Network Access cho Free4Talk hoặc dùng bản HTTPS. Chưa phát hành.
+**Đã tích hợp Free4Talk External Apps ở phía trình duyệt.** Free4Talk cung cấp thông tin phiên và chuyển tin giữa các iframe. Trình duyệt của host giữ trạng thái chính, chấm từ và xử lý hết giờ. Dự án không có backend chấm điểm riêng. Đã kiểm thử với parent giả lập trong Chrome, chưa xác nhận trong phòng thật.
 
-[Quy định](https://github.com/daoquangphuong/app-store/blob/main/Before-You-Start.md) · [Giao thức](https://github.com/daoquangphuong/app-store/blob/main/Integration-Guide.md)
+## Chạy thử
 
-## Luật đang chạy
+Dùng Node.js 20.19+ và npm.
 
-PLAN.md là bản khảo sát ban đầu. Trong bản này 2–16 người, 3 mạng, mở đầu AR không tính giờ, sau đó 10, 15, 20 hoặc 30 giây mỗi lượt (mặc định 15). Nhập từ tiếng Anh tối đa 32 chữ chứa cụm liên tiếp. Không lặp từ. Bom nháy mỗi giây và đỏ dần trước khi nổ. Hòa ở lượt 300 để giới hạn kích thước snapshot. Người mở muộn xem đến ván sau. Thoát khi đang chơi bị loại. Host có thể bắt đầu lại sau khi kết thúc.
+```sh
+npm ci
+npm run dev
+```
 
-## Dữ liệu và kết nối
+Mở [localhost:8080](http://localhost:8080/) để chơi chung máy. Nếu cổng bận, dùng URL Vite in ra. Để chạy bản tĩnh, dùng `npm run build` rồi `npm run preview`. Thư mục `dist/` chứa cả `index.html`, `icon.png` và từ điển.
 
-node dictionary.mjs tạo lại public/words.txt từ [Letterpress Words](https://github.com/lorenbrichter/Words) CC0 và bộ lọc tự động. Cần rà soát nội dung trước khi gửi duyệt. Dùng Set trên trình duyệt. Không cần API, tài khoản hoặc storage. Host quyết định kết quả và thời gian qua TCP của Free4Talk. Thiết kế dựa trên sự tin cậy giữa người chơi. Mất toàn bộ iframe đồng nghĩa mất ván.
+Để thử trong Free4Talk, thêm tham số `app-store-dev=true` vào URL phòng, mở **App Store → Add New App** và nhập `http://localhost:8080/`. Nếu Chrome chặn truy cập cục bộ, kiểm tra quyền Local Network Access. Khi thử trên nhiều máy, dùng cùng một URL HTTPS của bản build, chẳng hạn GitHub Pages. Mỗi máy tự trỏ `localhost` về chính nó. Thêm app trong Developer Mode không đồng nghĩa với phát hành trên App Store.
+
+Tài liệu Free4Talk gồm [quy định](https://github.com/daoquangphuong/app-store/blob/main/Before-You-Start.md), [giao thức](https://github.com/daoquangphuong/app-store/blob/main/Integration-Guide.md) và [hướng dẫn chạy thử](https://github.com/daoquangphuong/app-store/blob/main/ReadMe.md).
+
+## Luật chơi
+
+- Mỗi người có 3 mạng. Đề mở đầu là **AR**, chưa tính giờ. Từ đúng đầu tiên bắt đầu ván. Mỗi lượt tiếp theo có 10, 15, 20 hoặc 30 giây, mặc định 15.
+- Nhập một từ chứa cụm đề liền nhau, đúng thứ tự, ở bất kỳ vị trí nào. Ví dụ, `party` hợp lệ với `AR`. Có thể nhập chính cụm đề nếu nó là một từ trong bộ từ, như `in` với `IN`. Không lặp từ trong cùng ván.
+- Sai được thử lại trong thời gian còn lại. Đúng thì chuyển lượt. Hết giờ mất một mạng. Host chọn ngẫu nhiên từ danh sách cụm hai chữ trong [game.ts](src/game.ts), loại đề vừa dùng và bỏ qua người đã hết mạng.
+- Người cuối cùng còn mạng thắng. Ván kết thúc hòa khi đạt 300 lượt. Người vào muộn chờ ván sau. Người rời app trong lúc chơi bị loại khi host nhận danh sách mới.
+
+## OWNER, GUEST và host
+
+| Vai trò | Trách nhiệm |
+| --- | --- |
+| `OWNER` | Người mở phiên app theo Free4Talk. Được ưu tiên khởi tạo ván khi chưa có host. |
+| `GUEST` | Người tham gia phiên. Gửi đáp án khi đến lượt, nhận trạng thái từ host. Có thể được bầu làm host. |
+| Host của WordFuse | Một iframe điều phối ván. Chỉ host được chỉnh thời gian trước ván và chơi lại sau khi kết thúc. Host quyết định đề, lượt, mạng và kết quả. |
+
+Free4Talk không tự chuyển vai trò `OWNER` khi người đó rời đi. WordFuse bầu host riêng, vì vậy một `GUEST` có thể điều phối ván. Thứ tự chơi lấy theo danh sách người mở app, tối đa 16 vị trí. Người đầu tiên theo danh sách đi trước.
+
+## Dữ liệu đi từ máy này sang máy khác như thế nào?
+
+[session.mjs](src/session.mjs) xử lý `window.postMessage` giữa iframe và trang cha. [room.ts](src/room.ts) xử lý giao thức game. Mở trực tiếp ngoài iframe sẽ dùng chế độ chung máy, không gửi tin lên Free4Talk.
+
+1. Iframe đăng ký listener rồi gửi `READY` một lần đến `https://www.free4talk.com`. Parent trả lần lượt `ME`, `PARTICIPANT_LIST`, `DISPLAY_MODE` và `READY`. Sau đó game mới tìm host.
+2. ID chỉ có phạm vi phòng. Danh sách chỉ gồm người đang mở app. Tên hiển thị qua iframe hồ sơ của Free4Talk. Khi thu nhỏ, game tắt âm thanh và tiếp tục đồng bộ.
+3. Mọi gói game đi qua `MESSAGE` với TCP. Khi gửi cho nhiều người, trường `to` nối các ID bằng `|` và loại người gửi. Host xử lý thao tác của chính mình trực tiếp qua cùng hàm `apply` như guest.
+
+Ví dụ, guest B gửi từ cho host A. Các ID và nonce dưới đây chỉ để minh họa.
+
+```json
+{
+  "cmd": "MESSAGE", "protocol": "TCP", "to": "A",
+  "data": { "t": "ACT", "term": 0, "round": 0, "turn": 1, "nonce": "demo-1", "action": "paint" }
+}
+```
+
+Iframe A nhận gói từ parent và lấy ID người gửi từ `from` bên ngoài `data`.
+
+```json
+{
+  "cmd": "MESSAGE", "from": "B",
+  "data": { "t": "ACT", "term": 0, "round": 0, "turn": 1, "nonce": "demo-1", "action": "paint" }
+}
+```
+
+| Gói trong `data.t` | Hướng gửi | Mục đích |
+| --- | --- | --- |
+| `WHO` | Iframe → phòng hoặc host | Tìm host hoặc xin lại trạng thái. Host trả riêng `STATE`. |
+| `ACT` | Guest → host | Đề nghị chấm một từ. Lệnh `!reset` chỉ được xử lý từ host khi đã kết thúc. |
+| `STATE` | Host → một người hoặc cả phòng | Gửi `term, rev, round, s, ms`. `s` chứa cấu hình, trạng thái ván, danh sách và mạng, số lượt, vị trí hiện tại, đề, lịch sử từ đúng và cờ hết giờ. |
+| `PING` | Host → phòng | Gửi `term, rev, ms` sau khoảng 2,5 giây không phát cập nhật. Nếu thiếu phiên bản, guest xin lại `STATE`. |
+| `CAND` | Các iframe còn giữ trạng thái → phòng | Trao đổi `term, rev` khi cần bầu host mới. |
+
+`term` tăng khi đổi host, `round` tăng khi chơi lại, `turn` đếm lượt trong ván và `rev` tăng khi host công bố trạng thái mới. `ms` là thời gian còn lại. Mỗi máy dùng `performance.now()` để đếm ngược tại chỗ, không gửi từng khung hình hay tiếng tích tắc. Độ trễ mạng có thể làm đồng hồ guest lệch nhẹ.
+
+### Khởi tạo và chuyển host
+
+- Khi mở hoặc mở lại, iframe gửi `WHO` và chờ đồng bộ. Nếu chưa có phản hồi, `OWNER` có thể khởi tạo sau khoảng 1,5 giây. Nếu không có `OWNER`, ID nhỏ nhất theo thứ tự chuỗi khởi tạo sau khoảng 2,5 giây.
+- Khi host biến mất khỏi danh sách, các máy giữ trạng thái trao đổi `CAND` trong khoảng 650 ms. Ưu tiên `rev` cao nhất, nếu bằng nhau chọn ID nhỏ nhất. Host mới tăng `term`, cập nhật danh sách và phát `STATE` từ bản lưu trong bộ nhớ.
+- Nếu host vẫn trong danh sách nhưng im lặng, guest hỏi lại sau khoảng 6,5 giây và tự mở bầu chọn sau khoảng 11 giây nếu vẫn mất liên lạc. Nếu mọi iframe đều đóng, không còn bản lưu để khôi phục.
+
+## Bên nào kiểm tra dữ liệu?
+
+Free4Talk cung cấp kênh chuyển tin. Giao thức công khai không mô tả việc máy chủ Free4Talk chấm đáp án WordFuse. Các bước dưới đây chạy trong trình duyệt.
+
+| Nơi kiểm tra | Điều kiện |
+| --- | --- |
+| Adapter nhận tin | Chỉ nhận từ `window.parent` đúng origin Free4Talk. Với `MESSAGE`, kiểm tra phiên đã sẵn sàng, `from` là thành viên khác và `data` là object. |
+| `receive` trên mỗi máy | Giới hạn 12 gói mỗi người gửi trong cửa sổ 1 giây. Bỏ gói nếu `JSON.stringify(data).length` vượt 24.000 đơn vị UTF-16. Đây là giới hạn của game, không phải giới hạn byte của Free4Talk. |
+| Giao diện người chơi | Kiểm tra từ trước khi gửi. Nếu sai, xóa ô nhập và hiện lý do. Không gửi từng phím gõ. |
+| `apply` tại host | Kiểm tra thành viên, `term`, `round`, `turn`, nonce chưa dùng cho thao tác được nhận, trạng thái ván, người đến lượt và thời gian còn lại lúc xử lý. Host tự chấm lại từ. Nếu đã hết giờ thì xử lý mất mạng. |
+| `advance` tại host | Cập nhật mạng, lịch sử và lượt. Host tự tính kết quả rồi phát `STATE`. Guest không gửi điểm hoặc số mạng tự khai. |
+| Máy nhận `STATE` | Kiểm tra cấu trúc, phạm vi giá trị, từ trong lịch sử, người gửi theo quy tắc chọn host và thứ tự phiên bản. Bỏ qua bản cũ, không phát lại từng lượt để chứng minh kết quả. |
+
+**Giới hạn tin cậy:** Người điều khiển trình duyệt host có thể sửa logic hoặc trạng thái. Kiểm tra gói giúp loại dữ liệu sai dạng, sai lượt và thao tác lặp. Game chưa có máy chủ độc lập xác thực kết quả hay chống gian lận từ host.
+
+## Từ điển và thuật toán tìm kiếm
+
+[public/words.txt](public/words.txt) có **273.720 từ**. [dictionary.mjs](dictionary.mjs) tải [Letterpress Words tại commit cố định](https://github.com/lorenbrichter/Words/blob/f4976d6a6d34beb431dec8d4b443a138f4dc8bee/Words/en.txt), kiểm SHA-256 của tệp nguồn, chuyển chữ thường, giữ chuỗi 1–32 ký tự ASCII a–z, lọc bằng `bad-words` và biểu thức chính quy, loại trùng rồi sắp xếp. Xem [giấy phép CC0](public/CC0.txt). Bộ lọc tự động cần được rà soát trước khi phát hành.
+
+Chạy `node dictionary.mjs` khi muốn tạo lại tệp. Bản build dùng tệp có sẵn. Mỗi iframe tải `./words.txt` một lần khi khởi động và tạo `Set<string>` trong bộ nhớ. Nên dùng cùng bản build cho cả phòng vì các máy đều kiểm tra từ trong lịch sử. Từ điển công khai và không được gửi qua gói game.
+
+Hàm `check` trong [game.ts](src/game.ts) chạy theo thứ tự sau.
+
+1. `trim().toLowerCase()` rồi kiểm tra định dạng. Loại chuỗi rỗng, dấu cách bên trong, dấu câu và từ dài hơn 32 ký tự.
+2. `word.includes(prompt.toLowerCase())` kiểm tra cụm liền nhau trong đáp án. Với đề cố định hai chữ, chi phí tuyến tính theo độ dài đáp án.
+3. `words.has(word)` kiểm tra chính xác toàn bộ từ. Tra cứu bảng băm thường có chi phí trung bình O(1) theo số mục từ, ngoài chi phí xử lý chuỗi.
+4. `s.log.some(...)` kiểm tra trùng trên toàn phòng, tối đa 300 lượt. Không quét toàn bộ từ điển mỗi lần gửi.
+
+[measure.mjs](measure.mjs) chỉ dùng để thử nghiệm Bloom filter và n-gram với bộ lọc khác. Game dùng `Set` để tránh chấp nhận nhầm từ do dương tính giả. [PLAN.md](PLAN.md) là khảo sát ban đầu.
 
 ## Kiểm thử
 
-npm test chạy kiểm thử luật và parent mô phỏng. Khi preview đang chạy trên cổng 8080, node test/browser.mjs kiểm tra Chrome local. Sau npm run build, chạy node test/room-browser.mjs để thử bốn iframe trong Chrome bằng parent HTTPS giả lập. Bài này dùng bản dist cục bộ, không gửi dữ liệu đến Free4Talk. Trước phát hành, thử hai người thật, thu nhỏ, mở lại, đối chiếu timer và thoát host giữa ván với ít nhất ba người.
+| Lệnh | Phạm vi |
+| --- | --- |
+| `npm test` | Luật chơi, gói lặp, sai lượt, trạng thái cũ, vào muộn, đổi host và thu nhỏ với parent mô phỏng. |
+| `npm run build` | Kiểm tra TypeScript và tạo bản tĩnh. |
+| `node test/browser.mjs` | Chrome local, cần preview ở cổng 8080. Kiểm tra giao diện, âm thanh, đồng hồ và hiệu ứng nổ. |
+| `node test/room-browser.mjs` | Sau khi build, chạy bốn iframe Chrome với parent HTTPS giả lập và thử bố cục 16 vị trí. Không kết nối phòng thật. |
+
+Trước phát hành, thử ít nhất ba người thật trên cùng bản HTTPS. Kiểm tra gửi từ, đối chiếu lượt và mạng, thu nhỏ, mở lại và cho host rời giữa ván để xác nhận hai người còn lại tiếp tục chơi.
