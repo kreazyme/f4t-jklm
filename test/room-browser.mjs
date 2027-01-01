@@ -105,7 +105,10 @@ try {
   }
   await frame("a").getByLabel("Game settings").click();
   await frame("a").getByRole("button", { name: "30s" }).click();
+  await frame("a").getByRole("button", { name: "5 lives" }).click();
+  await frame("a").getByRole("button", { name: "Hard" }).click();
   await frame("a").getByText("Done").click();
+  await frame("b").getByText("Hard", { exact: true }).waitFor();
   await frame("b").getByText("30s").waitFor();
   assert.equal(await frame("b").getByLabel("Game settings").count(), 0);
   await frame("b").getByRole("button", { name: "Viewer" }).click();
@@ -114,14 +117,18 @@ try {
   await frame("a").getByText("3 players").waitFor();
   await frame("a").getByRole("button", { name: "Start" }).click();
   await submit("a", "test");
-  await frame("a").getByText("Include AR in your word").waitFor();
+  await frame("a").getByText("Include ICE in your word").waitFor();
   assert.equal(await frame("a").locator("input").inputValue(), "");
-  await submit("a", "party");
+  assert.equal(
+    await frame("a").locator(".person.current .hearts svg").count(),
+    5,
+  );
+  await submit("a", "nice");
   await ready("b");
   await page.evaluate(() => window.mode("a", "MINIMIZED"));
   const prompt = await frame("b").locator(".bomb span").innerText();
   const answer = words.find(
-    (w) => w.length < 7 && w !== "party" && w.includes(prompt.toLowerCase()),
+    (w) => w.length < 10 && w !== "nice" && w.includes(prompt.toLowerCase()),
   );
   await submit("b", answer);
   await ready("c");
@@ -129,8 +136,8 @@ try {
   const thirdPrompt = await frame("c").locator(".bomb span").innerText();
   const third = words.find(
     (w) =>
-      w.length < 7 &&
-      w !== "party" &&
+      w.length < 10 &&
+      w !== "nice" &&
       w !== answer &&
       w.includes(thirdPrompt.toLowerCase()),
   );
@@ -158,6 +165,8 @@ try {
   await frame("b").getByText("Back to lobby").click();
   await frame("d").getByText("Game lobby").waitFor();
   await frame("d").getByText("30s").waitFor();
+  await frame("d").getByText("Hard", { exact: true }).waitFor();
+  await frame("d").getByText("5", { exact: true }).waitFor();
   await page.evaluate(() => window.populate());
   await frame("b").getByText("16 players").waitFor();
   await frame("b").getByRole("button", { name: "Start" }).click();

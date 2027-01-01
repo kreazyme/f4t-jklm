@@ -1120,3 +1120,59 @@ header {
     margin-bottom: 6px;
   }
 }
+.bomb span.triple {
+  font-size: 8.35cqw;
+  letter-spacing: 0;
+}
+.levelInfo {
+  margin-top: 9px;
+  color: #c5b7e6;
+  font-size: 13px;
+}
+.lobby .facts {
+  column-gap: 12px;
+  row-gap: 6px;
+}
+.lobby .difficulty {
+  color: #ffda72;
+}
+.overlay .options {
+  gap: 6px;
+}
+.overlay .options button {
+  min-width: 0;
+  padding-inline: 4px;
+}
+.overlay .options.lives button[aria-pressed="true"] {
+  background: #ff8fa8;
+}
+@media (max-height: 680px) {
+  .overlay section {
+    padding: 16px 20px;
+  }
+  .overlay h1 {
+    font-size: 25px;
+  }
+  .overlay p {
+    margin: 9px 0 5px;
+    font-size: 14px;
+  }
+  .overlay .options button {
+    height: 36px;
+  }
+  .overlay .again {
+    height: 40px;
+    margin-top: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .lobby .facts {
+    column-gap: 8px;
+  }
+  .lobby .facts span {
+    gap: 3px;
+  }
+  .overlay .options button {
+    font-size: 14px;
+  }
+}

@@ -1,11 +1,36 @@
 export const prompts =
-  "AR IN ON EA AT ST OR AN RE OU AI ER TI EN LE CH RA RO SH TR OO ND PA TE AL IC UN TH IT NE ED TO LA SE CA CO LO MA TA BE BR GR PL BL PR CL CR DR SP SK OP AD IL ET US AY IR OW IG IS AP EL LI AC AM OM RI HE OS UR AS GE PE AB EM UP OT WA DA BA HA ME NO DE SI UT EE IO".split(
+  "AR IN ON EA AT ST OR AN RE OU AI ER TI EN LE CH RA RO SH TR OO ND PA TE AL IC UN TH IT NE ED TO LA SE CA CO LO MA TA BE BR GR PL BL PR CL CR SP OP AD IL ET US IR OW IG IS AP EL LI AC AM OM RI HE OS UR AS GE PE AB EM OT WA DA BA HA ME NO DE SI UT EE IO".split(
     " ",
   );
 export const durations = [10, 15, 20, 30];
-export type Player = { id: string; hp: number; outAt?: number };
-export type World = {
+export const lifeOptions = [1, 2, 3, 4, 5];
+export const levels = ["Easy", "Medium", "Hard"] as const;
+export type Settings = {
   seconds: number;
+  lives: number;
+  difficulty: (typeof levels)[number];
+};
+export const defaults: Settings = { seconds: 15, lives: 3, difficulty: "Easy" };
+// Counts against public/words.txt are verified by the dictionary test.
+export const pools: Record<Settings["difficulty"], string[]> = {
+  Easy: prompts,
+  Medium:
+    "GO KS WE PS AW WI UP KA AY AK EY PU FA MU EI NK AV FF GU YE OB MB OA SK HU UG FL DU UE UD OK EW NN EG AE UC SL PP YS LT GG RN IK YA UB UI AZ DR FU JA OE EV RK HS NU EX LD AF DD GH EB MM VO BB SY WO EF NY RG YL FR DY PY IB RL BS UA GY WH MY FT SW OF SN".split(
+      " ",
+    ),
+  Hard: "ICE KED AKE GED ELS ASH GLE OKE INK DGE BED EAL ONG UNG UTE ITS ATS ROO UMP EES AIR ANK ROW LLS BAS HOO LOO UFF KES SPA LOW OOT TAS ULE GGE OWS EIN OOL OWE ARK CUR EED UNK OOK URS BUR SHO AMP AMA RUM AMB LIM DLE BRI AFF ULL LON UCK PAL SKE ODE RUS RSE OTT OTS BLA OON OSS WED MUS BES USH APE LEE BOO DIE ADS PES GAS PAS NDS AYS IDS BAL BAN COS EER ILS THS BBE UTS DDE LAM ANN UGH ITH CLO FLA GRI VIN NKE WEE NIE MME NAS ARM LUM RGE BRE OOS ECK EEN WER OIL GAR AGG IKE IPP BEL RAY OLD KIE BRO EDE OWN".split(
+    " ",
+  ),
+};
+export function validSettings(s: Settings) {
+  return (
+    durations.includes(s.seconds) &&
+    lifeOptions.includes(s.lives) &&
+    levels.includes(s.difficulty)
+  );
+}
+export type Player = { id: string; hp: number; outAt?: number };
+export type World = Settings & {
   phase: "ready" | "playing" | "over";
   players: Player[];
   viewers: string[];
@@ -17,20 +42,22 @@ export type World = {
 };
 export function init(
   ids: string[],
-  seconds = 15,
+  { seconds, lives, difficulty }: Settings = defaults,
   watching: string[] = [],
 ): World {
   return {
     seconds,
+    lives,
+    difficulty,
     phase: "ready",
     viewers: ids.filter((id) => watching.includes(id)),
     players: ids
       .filter((id) => !watching.includes(id))
       .slice(0, 16)
-      .map((id) => ({ id, hp: 3 })),
+      .map((id) => ({ id, hp: lives })),
     turn: 0,
     index: 0,
-    prompt: "AR",
+    prompt: pools[difficulty][0],
     log: [],
     miss: false,
   };
@@ -63,7 +90,7 @@ export function advance(s: World, word?: string) {
   }
   do s.index = (s.index + 1) % s.players.length;
   while (!s.players[s.index].hp);
-  const pool = prompts.filter((x) => x !== s.prompt);
+  const pool = pools[s.difficulty].filter((x) => x !== s.prompt);
   s.prompt = pool[Math.floor(Math.random() * pool.length)];
   s.phase = "playing";
 }
@@ -72,7 +99,7 @@ export function valid(s: any, words: Set<string>): s is World {
     Number.isInteger(n) && n >= 0 && n <= max;
   return (
     !!s &&
-    durations.includes(s.seconds) &&
+    validSettings(s) &&
     ["playing", "ready", "over"].includes(s.phase) &&
     Array.isArray(s.players) &&
     Array.isArray(s.viewers) &&
@@ -85,14 +112,14 @@ export function valid(s: any, words: Set<string>): s is World {
       (p: Player) =>
         typeof p?.id === "string" &&
         p.id.length <= 256 &&
-        num(p.hp, 3) &&
+        num(p.hp, s.lives) &&
         (p.hp ? p.outAt === undefined : num(p.outAt ?? -1, s.turn)),
     ) &&
     new Set([...s.viewers, ...s.players.map((p: Player) => p.id)]).size ===
       s.players.length + s.viewers.length &&
     num(s.turn, 300) &&
     num(s.index, Math.max(0, s.players.length - 1)) &&
-    prompts.includes(s.prompt) &&
+    pools[s.difficulty as Settings["difficulty"]].includes(s.prompt) &&
     typeof s.miss === "boolean" &&
     Array.isArray(s.log) &&
     s.log.length <= s.turn &&

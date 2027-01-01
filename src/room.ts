@@ -1,4 +1,12 @@
-import { advance, init, check, valid, durations, type World } from "./game";
+import {
+  advance,
+  init,
+  check,
+  valid,
+  validSettings,
+  type Settings,
+  type World,
+} from "./game";
 import { connect } from "./session.mjs";
 export type View = {
   world: World;
@@ -78,7 +86,7 @@ export function play(
     if (!s || host !== me()) return;
     const list = ids();
     if (!list.length) return;
-    if (s.phase === "ready") s = init(list, s.seconds, s.viewers);
+    if (s.phase === "ready") s = init(list, s, s.viewers);
     else if (s.phase === "playing") {
       for (const p of s.players)
         if (p.hp && !list.includes(p.id)) {
@@ -137,7 +145,7 @@ export function play(
     )
       return;
     if (d.action === "!reset" && from === host && s.phase === "over") {
-      s = init(ids(), s.seconds, s.viewers);
+      s = init(ids(), s, s.viewers);
       round++;
       end = 0;
       seen.clear();
@@ -161,7 +169,7 @@ export function play(
         else playing.delete(id);
         s = init(
           ids(),
-          s.seconds,
+          s,
           ids().filter((x) => !playing.has(x)),
         );
         seen.add(from + ":" + d.nonce);
@@ -359,21 +367,27 @@ export function play(
       pending = undefined;
       start(r);
     },
-    configure(seconds: number, count: number) {
+    configure(change: Partial<Settings>, count?: number) {
       if (
         !s ||
         host !== me() ||
         s.phase !== "ready" ||
-        !durations.includes(seconds)
+        !validSettings({ ...s, ...change })
       )
         return;
-      if (local && Number.isInteger(count) && count >= 2 && count <= 4) {
+      if (
+        local &&
+        count !== undefined &&
+        Number.isInteger(count) &&
+        count >= 2 &&
+        count <= 4
+      ) {
         room.players = Array.from({ length: count }, (_, i) => ({
           id: String(i + 1),
           role: "GUEST",
         }));
       }
-      s = init(ids(), seconds, s.viewers);
+      s = init(ids(), { ...s, ...change }, s.viewers);
       publish();
     },
     act(action: string, seat?: string) {

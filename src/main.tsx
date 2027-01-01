@@ -22,7 +22,7 @@ import "./style.css";
 import { play, type View } from "./room";
 import { Fireworks } from "./Fireworks";
 import { Play, Eye, Crown, Trophy, Users } from "lucide-react";
-import { check, durations, standings } from "./game";
+import { check, durations, standings, levels, lifeOptions } from "./game";
 const colors = ["#aa8aff", "#61dfcc", "#ffac70", "#fb80ae"];
 let quiet = false,
   hidden = false;
@@ -208,6 +208,11 @@ function Lobby({
               <Timer size={16} />
               {s.seconds}s
             </span>
+            <span>
+              <Heart fill="#ff6a91" stroke="none" size={16} />
+              {s.lives}
+            </span>
+            <span className="difficulty">{s.difficulty}</span>
           </div>
         </div>
         <div className="lobbyControls">
@@ -436,7 +441,10 @@ function Board({
                   )}
                 </div>
                 {count <= 8 && <strong>{name(i)}</strong>}
-                <div className="hearts" aria-label={a.hp + " lives"}>
+                <div
+                  className="hearts"
+                  aria-label={a.hp + (a.hp === 1 ? " life" : " lives")}
+                >
                   {a.hp ? (
                     count > 8 ? (
                       <>
@@ -444,7 +452,7 @@ function Board({
                         {a.hp}
                       </>
                     ) : (
-                      Array.from({ length: Math.max(3, a.hp) }, (_, j) => (
+                      Array.from({ length: s.lives }, (_, j) => (
                         <Heart
                           key={j}
                           fill={j < a.hp ? "#ff6a91" : "#514475"}
@@ -471,7 +479,9 @@ function Board({
                 className="heat"
                 style={{ opacity: heat, transition: heat ? undefined : "none" }}
               />
-              <span>{over ? "★" : s.prompt}</span>
+              <span className={s.prompt.length === 3 ? "triple" : undefined}>
+                {over ? "★" : s.prompt}
+              </span>
             </div>
             {!over && (
               <div
@@ -719,13 +729,51 @@ function App() {
               <X />
             </button>
             <h1>Game settings</h1>
+            <p>Starting lives</p>
+            <div
+              className="options lives"
+              role="group"
+              aria-label="Starting lives"
+            >
+              {lifeOptions.map((n) => (
+                <button
+                  key={n}
+                  aria-label={n + (n === 1 ? " life" : " lives")}
+                  aria-pressed={v.world.lives === n}
+                  onClick={() => game.current?.configure({ lives: n })}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p>Difficulty</p>
+            <div className="options" role="group" aria-label="Difficulty">
+              {levels.map((level) => (
+                <button
+                  key={level}
+                  aria-pressed={v.world.difficulty === level}
+                  onClick={() => game.current?.configure({ difficulty: level })}
+                >
+                  {level}
+                </button>
+              ))}
+            </div>
+            <div className="levelInfo" role="status">
+              {
+                {
+                  Easy: "Common letter pairs · AR, IN, ON",
+                  Medium: "Less common pairs · GO, SK, FL",
+                  Hard: "Three-letter groups · ICE, ASH, AIR",
+                }[v.world.difficulty]
+              }
+            </div>
             <p>Seconds per turn</p>
             <div className="options">
               {durations.map((n) => (
                 <button
                   key={n}
                   aria-pressed={v.world.seconds === n}
-                  onClick={() => game.current?.configure(n, v.members.length)}
+                  onClick={() => game.current?.configure({ seconds: n })}
                 >
                   {n}s
                 </button>
@@ -739,9 +787,7 @@ function App() {
                     <button
                       key={n}
                       aria-pressed={v.members.length === n}
-                      onClick={() =>
-                        game.current?.configure(v.world.seconds, n)
-                      }
+                      onClick={() => game.current?.configure({}, n)}
                     >
                       {n}
                     </button>
@@ -781,8 +827,9 @@ function App() {
               lose a life. The last player standing wins.
             </p>
             <p>
-              Each player starts with 3 lives. At 300 turns the game ends in a
-              draw.
+              Each player starts with {v?.world.lives ?? 3}{" "}
+              {v?.world.lives === 1 ? "life" : "lives"}. At 300 turns the game
+              ends in a draw.
             </p>
             <button className="again" onClick={() => toggle(false)}>
               Got it

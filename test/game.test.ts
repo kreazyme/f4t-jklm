@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { init, advance, check, prompts, standings, valid } from "../src/game";
+import {
+  init,
+  advance,
+  check,
+  levels,
+  pools,
+  defaults,
+  standings,
+  valid,
+} from "../src/game";
 import { play, type View } from "../src/room";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
@@ -21,11 +30,43 @@ test("word rules, lives and prompt supply", () => {
   advance(s);
   assert.equal(s.phase, "over");
   assert.equal(s.index, 0);
-  for (const p of prompts)
-    assert.ok(
-      [...words].filter((w) => w.includes(p.toLowerCase())).length > 300,
-      p,
-    );
+  assert(!valid({ ...s, lives: 0 }, words));
+  assert(!valid({ ...s, lives: 6 }, words));
+  assert(!valid({ ...s, difficulty: "Unknown" }, words));
+});
+test("prompt groups match their dictionary ranges", () => {
+  const counts = new Map<string, number>();
+  for (const word of words) {
+    const w = word.toUpperCase();
+    const grams = new Set<string>();
+    for (let i = 0; i < w.length - 1; i++) {
+      grams.add(w.slice(i, i + 2));
+      if (i + 2 < w.length) grams.add(w.slice(i, i + 3));
+    }
+    for (const g of grams) counts.set(g, (counts.get(g) ?? 0) + 1);
+  }
+  for (const level of levels)
+    for (const p of pools[level]) {
+      const n = counts.get(p) ?? 0;
+      assert(
+        level === "Easy"
+          ? n >= 3500
+          : level === "Medium"
+            ? n >= 1000 && n < 3500
+            : n > 300 && n < 1000,
+        p + " " + n,
+      );
+    }
+});
+test("one life eliminates immediately and the level determines the prompt", () => {
+  for (const difficulty of levels) {
+    const s = init(["a", "b"], { ...defaults, difficulty, lives: 1 });
+    assert(valid(s, words));
+    assert(pools[difficulty].includes(s.prompt));
+    advance(s);
+    assert.equal(s.phase, "over");
+    assert.equal(s.players[0].hp, 0);
+  }
 });
 test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration, mute", async () => {
   const sessions = new Map<string, ReturnType<typeof play>>();
@@ -91,6 +132,8 @@ test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration
     add("b");
     add("c");
     await delay(1850);
+    sessions.get("b")!.configure({ lives: 5, difficulty: "Hard" });
+    assert.equal(world("b").lives, 3);
     sessions.get("b")!.act("!start");
     sessions.get("a")!.act("party");
     await delay(30);
@@ -110,6 +153,8 @@ test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration
     sessions.get("a")!.act("!start");
     await delay(40);
     assert.equal(world("b").phase, "playing");
+    sessions.get("a")!.configure({ lives: 4 });
+    assert.equal(world("a").lives, 3);
     sessions.get("b")!.act("!viewer");
     await delay(20);
     assert.equal(world("a").players.length, 3);
@@ -169,7 +214,7 @@ test("five different initials do not award lives", () => {
 });
 
 test("standings exclude viewers and rank by survival before word count", () => {
-  const s = init(["a", "b", "c", "d"], 10, ["d"]);
+  const s = init(["a", "b", "c", "d"], { ...defaults, seconds: 10 }, ["d"]);
   s.players[0].hp = 1;
   s.players[1].hp = 1;
   advance(s, "art");

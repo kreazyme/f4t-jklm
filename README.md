@@ -22,10 +22,18 @@ Tài liệu Free4Talk gồm [quy định](https://github.com/daoquangphuong/app-
 ## Luật chơi
 
 - Trong phòng chờ, chọn **Player** để chơi hoặc **Viewer** để xem. Khi chơi chung máy, chọn vai trò cho từng vị trí. Trong Free4Talk, mỗi người chỉ đổi được vai trò của mình. Host có thể là Viewer.
-- Host nhấn **Start** khi có ít nhất 2 Player. Mỗi người có 3 mạng. Đồng hồ chạy từ đề mở đầu **AR**. Mỗi lượt có 10, 15, 20 hoặc 30 giây, mặc định 15.
+- Host nhấn **Start** khi có ít nhất 2 Player. Trong **Game settings**, host chọn 1–5 mạng mỗi người (mặc định 3) và độ khó. Đồng hồ chạy ngay từ lượt đầu tiên. Mỗi lượt có 10, 15, 20 hoặc 30 giây, mặc định 15.
 - Nhập một từ chứa cụm đề liền nhau, đúng thứ tự, ở bất kỳ vị trí nào. Ví dụ, `party` hợp lệ với `AR`. Có thể nhập chính cụm đề nếu nó là một từ trong bộ từ, như `in` với `IN`. Không lặp từ trong cùng ván.
-- Sai được thử lại trong thời gian còn lại. Đúng thì chuyển lượt. Hết giờ mất một mạng. Host chọn ngẫu nhiên từ danh sách cụm hai chữ trong [game.ts](src/game.ts), loại đề vừa dùng và bỏ qua người đã hết mạng.
+- Sai được thử lại trong thời gian còn lại. Đúng thì chuyển lượt. Hết giờ mất một mạng. Host chọn ngẫu nhiên từ danh sách cụm của độ khó đang chọn trong [game.ts](src/game.ts), loại đề vừa dùng và bỏ qua người đã hết mạng.
 - Người cuối cùng còn mạng thắng. Ván kết thúc hòa khi đạt 300 lượt. Người vào muộn chờ ván sau. Người rời app trong lúc chơi bị loại khi host nhận danh sách mới.
+
+| Độ khó | Đề đầu | Độ dài cụm | Số đáp án mỗi cụm trước ván |
+| --- | --- | --- | --- |
+| Easy (mặc định) | AR | 2 | Từ 3.500 |
+| Medium | GO | 2 | 1.000–3.499 |
+| Hard | ICE | 3 | 301–999 |
+
+Các ngưỡng trên dùng số từ chứa cụm trong từ điển, không đo độ phổ biến trong giao tiếp. Thiết lập được giữ khi đổi host và quay lại phòng chờ.
 
 Khi ván kết thúc, bảng xếp hạng chỉ gồm Player, kèm số từ đúng và số mạng. Người còn mạng đứng trước, người bị loại muộn hơn xếp trên người bị loại sớm hơn. Nếu hòa các tiêu chí này, ưu tiên số từ đúng, rồi đến thứ tự ban đầu. Pháo hoa chỉ hiện khi có người thắng và thiết bị cho phép chuyển động. Host nhấn **Back to lobby** để mọi người chọn lại vai trò trước ván tiếp theo.
 
@@ -35,7 +43,7 @@ Khi ván kết thúc, bảng xếp hạng chỉ gồm Player, kèm số từ đ�
 | --- | --- |
 | `OWNER` | Người mở phiên app theo Free4Talk. Được ưu tiên khởi tạo ván khi chưa có host. |
 | `GUEST` | Người tham gia phiên. Gửi đáp án khi đến lượt, nhận trạng thái từ host. Có thể được bầu làm host. |
-| Host của WordFuse | Một iframe điều phối ván. Chỉ host được chỉnh thời gian trước ván và chơi lại sau khi kết thúc. Host quyết định đề, lượt, mạng và kết quả. |
+| Host của WordFuse | Một iframe điều phối ván. Chỉ host được chỉnh thời gian, số mạng và độ khó trước ván và chơi lại sau khi kết thúc. Host quyết định đề, lượt, mạng và kết quả. |
 
 Free4Talk không tự chuyển vai trò `OWNER` khi người đó rời đi. WordFuse bầu host riêng, vì vậy một `GUEST` có thể điều phối ván. Thứ tự chơi lấy theo danh sách Player, tối đa 16 vị trí. Người đầu tiên theo danh sách đi trước.
 
@@ -105,7 +113,7 @@ Chạy `node dictionary.mjs` khi muốn tạo lại tệp. Bản build dùng t�
 Hàm `check` trong [game.ts](src/game.ts) chạy theo thứ tự sau.
 
 1. `trim().toLowerCase()` rồi kiểm tra định dạng. Loại chuỗi rỗng, dấu cách bên trong, dấu câu và từ dài hơn 32 ký tự.
-2. `word.includes(prompt.toLowerCase())` kiểm tra cụm liền nhau trong đáp án. Với đề cố định hai chữ, chi phí tuyến tính theo độ dài đáp án.
+2. `word.includes(prompt.toLowerCase())` kiểm tra cụm liền nhau trong đáp án. Với đề dài hai hoặc ba chữ, chi phí tuyến tính theo độ dài đáp án.
 3. `words.has(word)` kiểm tra chính xác toàn bộ từ. Tra cứu bảng băm thường có chi phí trung bình O(1) theo số mục từ, ngoài chi phí xử lý chuỗi.
 4. `s.log.some(...)` kiểm tra trùng trên toàn phòng, tối đa 300 lượt. Không quét toàn bộ từ điển mỗi lần gửi.
 
