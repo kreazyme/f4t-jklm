@@ -1,0 +1,66 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  const page = await browser.newPage();
+  page.on("pageerror", console.error);
+  await page.goto("http://localhost:8080");
+  await page.locator("input").waitFor();
+  for (const [width, height] of [
+    [1280, 800],
+    [375, 770],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: "/tmp/word" + width + ".png" });
+    assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  }
+  await page.getByLabel("Game settings").click();
+  await page.getByRole("button", { name: "10s" }).click();
+  await page.getByRole("button", { name: "4", exact: true }).click();
+  await page.getByText("Done").click();
+  assert.equal(await page.locator(".person").count(), 4);
+  await page.getByText("10s").waitFor();
+  await page.fill("input", "test");
+  await page.press("input", "Enter");
+  await page.getByText("Include AR in your word").waitFor();
+  assert.equal(await page.locator("input").inputValue(), "");
+  assert(
+    await page.locator("input").evaluate((el) => el === document.activeElement),
+  );
+  await page.screenshot({ path: "/tmp/word4.png" });
+  await page.fill("input", "ar");
+  await page.press("input", "Enter");
+  await page.getByText("Player 2’s turn").waitFor();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".pointer").style.transform === "rotate(315deg)",
+  );
+  await page.waitForTimeout(600);
+  const aligned = await page.evaluate(() => {
+    const active = document
+      .querySelector(".person.current")
+      .getBoundingClientRect();
+    const ring = document.querySelector(".arena").getBoundingClientRect();
+    const arrow = document
+      .querySelector(".pointer svg")
+      .getBoundingClientRect();
+    const angle = (box) =>
+      Math.atan2(
+        box.y + box.height / 2 - ring.y - ring.height / 2,
+        box.x + box.width / 2 - ring.x - ring.width / 2,
+      );
+    return Math.abs(angle(active) - angle(arrow)) < 0.02;
+  });
+  assert(aligned);
+  await page.getByText("Time’s up! One life lost.").waitFor();
+  await page.locator(".blast").waitFor();
+  await page.waitForTimeout(230);
+  await page.screenshot({ path: "/tmp/wordblast.png" });
+  await page.locator(".blast").waitFor({ state: "detached" });
+  assert(await page.locator("input").isEnabled());
+  console.log("Browser OK");
+} finally {
+  await browser.close();
+}

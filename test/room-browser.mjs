@@ -1,0 +1,150 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const words = readFileSync("public/words.txt", "utf8").split("\n");
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on("console", (m) => console.log(m.text()));
+  page.on("requestfailed", (r) => console.log(r.url(), r.failure()));
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Intercept all parent/profile requests locally. No live room or account.
+  await page.route("https://www.free4talk.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<body></body>" }),
+  );
+  await page.route("https://game.test/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({
+      path: "dist" + (path === "/" ? "/index.html" : path),
+    });
+  });
+  await page.goto("https://www.free4talk.com/test-room");
+  await page.evaluate(() => {
+    const frames = new Map(),
+      live = new Set();
+    const origin = "https://game.test";
+    function send(id, cmd, data, from) {
+      frames.get(id)?.contentWindow.postMessage({ cmd, data, from }, origin);
+    }
+    const profile = (id) => ({ id, role: id === "a" ? "OWNER" : "GUEST" });
+    function sync() {
+      for (const id of live)
+        send(id, "PARTICIPANT_LIST", [...live].map(profile));
+    }
+    window.populate = () => {
+      for (let i = live.size; i < 16; i++) live.add("extra" + i);
+      sync();
+    };
+    window.add = (id) => {
+      const el = document.createElement("iframe");
+      el.id = id;
+      el.width = "390";
+      el.height = "650";
+      el.src = origin + "/";
+      frames.set(id, el);
+      document.body.append(el);
+    };
+    window.drop = (id) => {
+      frames.get(id).remove();
+      frames.delete(id);
+      live.delete(id);
+      sync();
+    };
+    window.mode = (id, value) => send(id, "DISPLAY_MODE", value);
+    window.packets = [];
+    window.addEventListener("message", (e) => {
+      if (e.origin !== origin) return;
+      const from = [...frames.keys()].find(
+        (id) => frames.get(id).contentWindow === e.source,
+      );
+      if (!from) return;
+      const m = e.data;
+      if (m.cmd === "READY") {
+        if (live.has(from)) throw Error("READY repeated");
+        live.add(from);
+        send(from, "ME", profile(from));
+        sync();
+        window.mode(from, "NORMAL");
+        send(from, "READY");
+      } else if (m.cmd === "MESSAGE") {
+        if (m.protocol !== "TCP" || !live.has(from))
+          throw Error("Unexpected sender or protocol");
+        window.packets.push(m.data.t);
+        for (const to of m.to.split("|")) send(to, "MESSAGE", m.data, from);
+      }
+    });
+  });
+  const add = (id) => page.evaluate((id) => window.add(id), id);
+  const drop = (id) => page.evaluate((id) => window.drop(id), id);
+  const frame = (id) => page.frameLocator("#" + id);
+  const ready = (id) =>
+    frame(id).getByText("Your turn", { exact: true }).waitFor();
+  async function submit(id, word) {
+    await ready(id);
+    const input = frame(id).locator("input");
+    await input.fill(word);
+    await input.press("Enter");
+  }
+  for (const id of "abc") {
+    await add(id);
+    await frame(id).locator("input").waitFor();
+  }
+  await frame("a").getByLabel("Game settings").click();
+  await frame("a").getByRole("button", { name: "30s" }).click();
+  await frame("a").getByText("Done").click();
+  await frame("b").getByText("30s").waitFor();
+  assert.equal(await frame("b").getByLabel("Game settings").count(), 0);
+  await submit("a", "party");
+  await ready("b");
+  await page.evaluate(() => window.mode("a", "MINIMIZED"));
+  const prompt = await frame("b").locator(".bomb span").innerText();
+  const answer = words.find(
+    (w) => w.length < 7 && w !== "party" && w.includes(prompt.toLowerCase()),
+  );
+  await submit("b", answer);
+  await ready("c");
+  await frame("a").getByText(answer, { exact: true }).waitFor();
+  await page.evaluate(() => window.mode("a", "NORMAL"));
+  await add("d");
+  await frame("d").getByText(answer, { exact: true }).waitFor();
+  assert(await frame("d").locator("input").isDisabled());
+  await drop("a");
+  await frame("b").getByText("Out", { exact: true }).waitFor();
+  await ready("c");
+  await add("a");
+  await frame("a").getByText(answer, { exact: true }).waitFor();
+  assert(await frame("a").locator("input").isDisabled());
+  await drop("c");
+  await frame("b").getByText("Play again").waitFor();
+  await frame("b").getByText("Play again").click();
+  await ready("b");
+  await frame("d").getByText("No words yet").waitFor();
+  await frame("d").getByText("30s").waitFor();
+  await page.evaluate(() => window.populate());
+  await frame("b").locator(".person").nth(15).waitFor();
+  const seats = await frame("b")
+    .locator(".face")
+    .evaluateAll((nodes) =>
+      nodes.map((n) => n.getBoundingClientRect().toJSON()),
+    );
+  for (const [index, seat] of seats.entries()) {
+    for (const other of seats.slice(index + 1)) {
+      assert(Math.hypot(seat.x - other.x, seat.y - other.y) > seat.width);
+    }
+  }
+  await page.waitForTimeout(650);
+  const tip = await frame("b").locator(".pointer svg").boundingBox();
+  const board = await frame("b").locator(".arena").boundingBox();
+  assert(Math.abs(tip.x + tip.width / 2 - board.x - board.width / 2) < 1);
+  assert(tip.y < board.y + board.height / 2);
+  await frame("b").locator(".arena").screenshot({ path: "/tmp/word16.png" });
+  assert.deepEqual(errors, []);
+  console.log(
+    "Chrome multiplayer OK",
+    await page.evaluate(() => window.packets.join(" ")),
+  );
+} finally {
+  await browser.close();
+}

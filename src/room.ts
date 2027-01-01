@@ -1,0 +1,338 @@
+import { advance, init, check, valid, durations, type World } from "./game";
+import { connect } from "./session.mjs";
+export type View = {
+  world: World;
+  me: string;
+  host: string;
+  end: number;
+  round: number;
+  local: boolean;
+};
+type Room = {
+  me: { id: string };
+  players: { id: string; role: string }[];
+  send: (id: string, d: unknown) => void;
+  broadcast: (d: unknown) => void;
+  close: () => void;
+};
+const number = (n: number) => Number.isSafeInteger(n) && n >= 0;
+export function play(
+  words: Set<string>,
+  render: (v: View | null) => void,
+  mute: (m: boolean) => void,
+  win = window,
+) {
+  const local = win.parent === win;
+  let room: Room,
+    host = "",
+    term = 0,
+    rev = 0,
+    round = 0,
+    end = 0,
+    last = 0,
+    asked = 0,
+    elect = 0,
+    started = 0;
+  let s: World | undefined;
+  let previousTick = 0,
+    recoveryUntil = 0;
+  const now = () => performance.now();
+  const me = () => room.me.id;
+  const ids = () => room.players.map((p) => p.id);
+  const owner = () => room.players.find((p) => p.role === "OWNER")?.id;
+  const candidates = new Map<string, number>(),
+    seen = new Set<string>();
+  const rates = new Map<string, number[]>();
+  const left = () => Math.max(0, Math.round(end - now()));
+  function show() {
+    render(
+      s && host
+        ? { world: structuredClone(s), host, me: me(), local, end, round }
+        : null,
+    );
+  }
+  function snapshot() {
+    return { t: "STATE", term, rev, round, s, ms: left() };
+  }
+  function publish() {
+    rev++;
+    last = now();
+    show();
+    room.broadcast(snapshot());
+  }
+  function next(w?: string) {
+    advance(s!, w);
+    end = s!.phase === "playing" ? now() + s!.seconds * 1000 : 0;
+  }
+  function reconcile() {
+    if (!s || host !== me()) return;
+    const list = ids();
+    if (!list.length) return;
+    if (s.phase === "ready") s = init(list, s.seconds);
+    else if (s.phase === "playing") {
+      for (const p of s.players) if (!list.includes(p.id)) p.hp = 0;
+      if (!s.players[s.index].hp) {
+        next();
+        s.miss = false;
+      } else if (s.players.filter((p) => p.hp).length <= 1) s.phase = "over";
+    }
+    publish();
+  }
+  function electHost() {
+    if (!s) return;
+    host = "";
+    show();
+    candidates.clear();
+    candidates.set(me(), rev);
+    elect = now() + 650;
+    room.broadcast({ t: "CAND", term, rev });
+  }
+  function update(r: Room, cmd: string) {
+    if (cmd === "DISPLAY_MODE") return;
+    room = r;
+    if (host && !ids().includes(host)) electHost();
+    else reconcile();
+  }
+  function start(r: Room) {
+    room = r;
+    started = asked = now();
+    if (local) {
+      host = me();
+      s = init(ids());
+      publish();
+    } else room.broadcast({ t: "WHO" });
+  }
+  function apply(from: string, d: any) {
+    if (
+      !s ||
+      host !== me() ||
+      !ids().includes(from) ||
+      d.term !== term ||
+      d.round !== round ||
+      d.turn !== s.turn ||
+      typeof d.nonce !== "string" ||
+      d.nonce.length > 64 ||
+      seen.has(from + ":" + d.nonce)
+    )
+      return;
+    if (d.action === "!reset" && from === host && s.phase === "over") {
+      s = init(ids(), s.seconds);
+      round++;
+      end = 0;
+      seen.clear();
+      publish();
+      return;
+    }
+    if (
+      s.phase === "over" ||
+      s.players.length < 2 ||
+      (!local && s.players[s.index].id !== from) ||
+      typeof d.action !== "string" ||
+      d.action.length > 32
+    )
+      return;
+    if (s.phase === "playing" && !left()) {
+      next();
+      publish();
+      return;
+    }
+    const w = d.action.trim().toLowerCase();
+    if (check(s, w, words)) return;
+    seen.add(from + ":" + d.nonce);
+    next(w);
+    publish();
+  }
+  function receive(from: string, d: any) {
+    if (!ids().includes(from) || typeof d.t !== "string") return;
+    const time = now(),
+      rate = (rates.get(from) || []).filter((t) => time - t < 1000);
+    if (rate.length >= 12) return;
+    rate.push(time);
+    rates.set(from, rate);
+    try {
+      if (JSON.stringify(d).length > 24000) return;
+    } catch {
+      return;
+    }
+    if (d.t === "WHO") {
+      if (host === me()) room.send(from, snapshot());
+      return;
+    }
+    if (!number(d.term)) return;
+    if (d.t === "ACT") {
+      apply(from, d);
+      return;
+    }
+    if (!number(d.rev)) return;
+    if (
+      d.t === "CAND" &&
+      s &&
+      d.term === term &&
+      (!host || !ids().includes(host) || time - last > 7500)
+    ) {
+      if (!elect) electHost();
+
+      candidates.set(from, d.rev);
+      return;
+    }
+    if (!number(d.ms) || d.ms > 30000) return;
+    if (d.t === "PING" && s && host === me() && d.term < term) {
+      room.send(from, snapshot());
+      return;
+    }
+    if (d.t === "PING" && host === from && term === d.term && s) {
+      if (d.rev > rev) room.send(from, { t: "WHO" });
+      else if (d.rev === rev) {
+        last = time;
+        if (s.phase === "playing") {
+          end = time + d.ms;
+          show();
+        }
+      }
+      return;
+    }
+    if (
+      d.t !== "STATE" ||
+      !number(d.round) ||
+      !valid(d.s, words) ||
+      d.ms > d.s.seconds * 1000 ||
+      d.term < term
+    )
+      return;
+    if (!s && d.term === 0 && from !== (owner() || ids().sort()[0])) return;
+    // A resumed former host can catch up from the elected successor.
+    const resumed =
+      (time < recoveryUntil || time - previousTick > 7500) &&
+      s &&
+      host === me() &&
+      d.term === term + 1 &&
+      from ===
+        ids()
+          .filter((id) => id !== me())
+          .sort()[0];
+    if (
+      s &&
+      host &&
+      from !== host &&
+      !resumed &&
+      (d.term !== term || from > host || term === 0)
+    )
+      return;
+    if (s && from === host && d.term !== term) return;
+    if (
+      s &&
+      !host &&
+      (!candidates.has(from) || d.term !== term + 1 || d.rev < rev)
+    )
+      return;
+    if (s && d.term === term && from === host && d.rev <= rev) {
+      if (d.rev === rev) last = time;
+      return;
+    }
+    host = from;
+    s = d.s;
+    term = d.term;
+    round = d.round;
+    rev = d.rev;
+    last = time;
+    end = time + d.ms;
+    elect = 0;
+    show();
+  }
+  function tick() {
+    if (!room) return;
+    const t = now();
+    if (previousTick && t - previousTick > 7500) recoveryUntil = t + 3500;
+    previousTick = t;
+    if (!s) {
+      if (t - asked > 650 && t - started < 2400) {
+        room.broadcast({ t: "WHO" });
+        asked = t;
+      }
+      if (
+        t - started > (owner() ? 1500 : 2500) &&
+        me() === (owner() || ids().sort()[0])
+      ) {
+        s = init(ids());
+        host = me();
+        publish();
+      }
+      return;
+    }
+    if (elect) {
+      if (t >= elect) {
+        const choice = [...candidates.keys()]
+          .filter((x) => ids().includes(x))
+          .sort()
+          .sort((a, b) => candidates.get(b)! - candidates.get(a)!)[0];
+        if (choice === me()) {
+          term++;
+          host = me();
+          elect = 0;
+          seen.clear();
+          reconcile();
+        } else if (t > elect + 1600) electHost();
+      }
+      return;
+    }
+    if (host === me()) {
+      if (s.phase === "playing" && !left()) {
+        next();
+        publish();
+      } else if (t - last > 2500) {
+        last = t;
+        room.broadcast({ t: "PING", term, rev, ms: left() });
+      }
+    } else if (t - last > 11000) electHost();
+    else if (t - last > 6500 && t - asked > 1500) {
+      asked = t;
+      room.broadcast({ t: "WHO" });
+    }
+  }
+  const adapter = local ? null : connect({ start, update, receive, mute }, win);
+  if (local)
+    start({
+      me: { id: "1" },
+      players: ["1", "2"].map((id) => ({ id, role: "GUEST" })),
+      broadcast() {},
+      send() {},
+      close() {},
+    });
+  const timer = setInterval(tick, 100);
+  return {
+    configure(seconds: number, count: number) {
+      if (
+        !s ||
+        host !== me() ||
+        s.phase !== "ready" ||
+        !durations.includes(seconds)
+      )
+        return;
+      if (local && Number.isInteger(count) && count >= 2 && count <= 4) {
+        room.players = Array.from({ length: count }, (_, i) => ({
+          id: String(i + 1),
+          role: "GUEST",
+        }));
+      }
+      s = init(ids(), seconds);
+      publish();
+    },
+    act(action: string) {
+      if (!s || !host) return;
+      const d = {
+        t: "ACT",
+        term,
+        round,
+        turn: s.turn,
+        action,
+        nonce: crypto.randomUUID(),
+      };
+      if (host === me()) apply(me(), d);
+      else room.send(host, d);
+    },
+    close() {
+      clearInterval(timer);
+      adapter?.close();
+    },
+  };
+}
