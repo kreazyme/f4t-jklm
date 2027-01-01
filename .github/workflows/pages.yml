@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -33,5 +34,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+      # While Pages still publishes main directly, its automatic Jekyll job
+      # can overwrite dist. This is a no-op with Pages source = GitHub Actions.
+      - name: Wait for any branch-based Pages deployment of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        timeout-minutes: 8
+        run: |
+          while true; do
+            running=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" \
+              --jq '[.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment" and .status != "completed")] | length')
+            if [ "$running" = 0 ]; then break; fi
+            sleep 5
+          done
       - id: deployment
         uses: actions/deploy-pages@v5
