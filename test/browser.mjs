@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome" });
@@ -48,9 +49,13 @@ try {
   await page.getByRole("button", { name: "Start" }).click();
   assert.equal(await page.locator(".person").count(), 4);
   await page.getByText("10s").waitFor();
-  await page.fill(".word-entry input", "test");
+  const prompt = await page.locator(".bomb span").innerText();
+  const answer = readFileSync("public/words.txt", "utf8")
+    .split("\n")
+    .find((w) => w.includes(prompt.toLowerCase()));
+  await page.fill(".word-entry input", "qqqq");
   await page.press(".word-entry input", "Enter");
-  await page.getByText("Include AR in your word").waitFor();
+  await page.getByText(`Include ${prompt} in your word`).waitFor();
   assert.equal(await page.locator(".word-entry input").inputValue(), "");
   assert(
     await page
@@ -58,7 +63,7 @@ try {
       .evaluate((el) => el === document.activeElement),
   );
   await page.screenshot({ path: "/tmp/word4.png" });
-  await page.fill(".word-entry input", "ar");
+  await page.fill(".word-entry input", answer);
   await page.press(".word-entry input", "Enter");
   await page.getByText("Player 2’s turn").waitFor();
   await page.waitForFunction(

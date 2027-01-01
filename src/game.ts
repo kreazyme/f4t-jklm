@@ -1,27 +1,30 @@
-export const prompts =
-  "AR IN ON EA AT ST OR AN RE OU AI ER TI EN LE CH RA RO SH TR OO ND PA TE AL IC UN TH IT NE ED TO LA SE CA CO LO MA TA BE BR GR PL BL PR CL CR SP OP AD IL ET US IR OW IG IS AP EL LI AC AM OM RI HE OS UR AS GE PE AB EM OT WA DA BA HA ME NO DE SI UT EE IO".split(
-    " ",
-  );
+import { pools } from "./prompts.generated";
+export { pools };
 export const durations = [10, 15, 20, 30];
 export const lifeOptions = [1, 2, 3, 4, 5];
-export const levels = ["Easy", "Medium", "Hard"] as const;
+export const levels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 export type Settings = {
   seconds: number;
   lives: number;
   difficulty: (typeof levels)[number];
 };
-export const defaults: Settings = { seconds: 15, lives: 3, difficulty: "Easy" };
-// Counts against public/words.txt are verified by the dictionary test.
-export const pools: Record<Settings["difficulty"], string[]> = {
-  Easy: prompts,
-  Medium:
-    "GO KS WE PS AW WI UP KA AY AK EY PU FA MU EI NK AV FF GU YE OB MB OA SK HU UG FL DU UE UD OK EW NN EG AE UC SL PP YS LT GG RN IK YA UB UI AZ DR FU JA OE EV RK HS NU EX LD AF DD GH EB MM VO BB SY WO EF NY RG YL FR DY PY IB RL BS UA GY WH MY FT SW OF SN".split(
-      " ",
-    ),
-  Hard: "ICE KED AKE GED ELS ASH GLE OKE INK DGE BED EAL ONG UNG UTE ITS ATS ROO UMP EES AIR ANK ROW LLS BAS HOO LOO UFF KES SPA LOW OOT TAS ULE GGE OWS EIN OOL OWE ARK CUR EED UNK OOK URS BUR SHO AMP AMA RUM AMB LIM DLE BRI AFF ULL LON UCK PAL SKE ODE RUS RSE OTT OTS BLA OON OSS WED MUS BES USH APE LEE BOO DIE ADS PES GAS PAS NDS AYS IDS BAL BAN COS EER ILS THS BBE UTS DDE LAM ANN UGH ITH CLO FLA GRI VIN NKE WEE NIE MME NAS ARM LUM RGE BRE OOS ECK EEN WER OIL GAR AGG IKE IPP BEL RAY OLD KIE BRO EDE OWN".split(
-    " ",
-  ),
-};
+export function levelName(level: number) {
+  return level <= 2
+    ? "Easy"
+    : level <= 5
+      ? "Medium"
+      : level <= 8
+        ? "Hard"
+        : "Expert";
+}
+export const defaults: Settings = { seconds: 15, lives: 3, difficulty: 1 };
+function draw(level: number, drawn: string[]) {
+  const used = new Set(drawn);
+  const options = pools[level].filter((x) => !used.has(x));
+  // Earlier entries have more familiar or short answers. Every entry can win.
+  const pick = () => Math.floor(Math.random() * options.length);
+  return options[Math.min(pick(), pick())];
+}
 export function validSettings(s: Settings) {
   return (
     durations.includes(s.seconds) &&
@@ -37,6 +40,7 @@ export type World = Settings & {
   turn: number;
   index: number;
   prompt: string;
+  drawn: string[];
   log: { i: number; w: string }[];
   miss: boolean;
 };
@@ -57,7 +61,8 @@ export function init(
       .map((id) => ({ id, hp: lives })),
     turn: 0,
     index: 0,
-    prompt: pools[difficulty][0],
+    prompt: draw(difficulty, []),
+    drawn: [],
     log: [],
     miss: false,
   };
@@ -84,6 +89,7 @@ export function advance(s: World, word?: string) {
     s.log.push({ w: word, i: s.index });
   } else p.hp = Math.max(0, p.hp - 1);
   if (!p.hp) p.outAt ??= s.turn;
+  s.drawn.push(s.prompt);
   s.turn++;
   const alive = s.players.filter((p) => p.hp);
   if (alive.length <= 1 || s.turn >= 300) {
@@ -96,8 +102,7 @@ export function advance(s: World, word?: string) {
   }
   do s.index = (s.index + 1) % s.players.length;
   while (!s.players[s.index].hp);
-  const pool = pools[currentDifficulty(s)].filter((x) => x !== s.prompt);
-  s.prompt = pool[Math.floor(Math.random() * pool.length)];
+  s.prompt = draw(currentDifficulty(s), s.drawn);
   s.phase = "playing";
 }
 export function valid(s: any, words: Set<string>): s is World {
@@ -125,11 +130,15 @@ export function valid(s: any, words: Set<string>): s is World {
       s.players.length + s.viewers.length &&
     num(s.turn, 300) &&
     num(s.index, Math.max(0, s.players.length - 1)) &&
-    (pools[currentDifficulty(s)].includes(s.prompt) ||
-      // A final move increments turn without drawing another prompt.
-      (s.phase === "over" &&
-        s.turn > 0 &&
-        pools[currentDifficulty(s, s.turn - 1)].includes(s.prompt))) &&
+    Array.isArray(s.drawn) &&
+    s.drawn.length === s.turn &&
+    new Set(s.drawn).size === s.turn &&
+    s.drawn.every((x: string, i: number) =>
+      pools[currentDifficulty(s, i)].includes(x),
+    ) &&
+    ((s.phase === "over" && s.turn > 0 && s.drawn.at(-1) === s.prompt) ||
+      (!s.drawn.includes(s.prompt) &&
+        pools[currentDifficulty(s)].includes(s.prompt))) &&
     typeof s.miss === "boolean" &&
     Array.isArray(s.log) &&
     s.log.length <= s.turn &&

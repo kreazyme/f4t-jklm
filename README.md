@@ -23,20 +23,32 @@ Tài liệu Free4Talk gồm [quy định](https://github.com/daoquangphuong/app-
 
 - Trong phòng chờ, chọn **Player** để chơi hoặc **Viewer** để xem. Khi chơi chung máy, chọn vai trò cho từng vị trí. Trong Free4Talk, mỗi người chỉ đổi được vai trò của mình. Host có thể là Viewer.
 - Host nhấn **Start** khi có ít nhất 2 Player. Trong **Game settings**, host chọn 1–5 mạng mỗi người (mặc định 3) và độ khó ban đầu. Đồng hồ chạy ngay từ lượt đầu tiên. Mỗi lượt có 10, 15, 20 hoặc 30 giây, mặc định 15.
-- Cứ sau `2 × số Player ban đầu` lượt, độ khó tăng một bậc từ Easy lên Medium rồi Hard và dừng ở Hard. Ví dụ với 3 người bắt đầu ở Easy, lượt 7 chuyển sang Medium, lượt 13 chuyển sang Hard. Thời gian mỗi lượt giữ nguyên.
+- Host chọn mức khởi đầu từ 1 đến 10, mặc định 1. Cứ sau `2 × số Player ban đầu` lượt, tăng một mức cho đến 10. Thời gian mỗi lượt giữ nguyên.
+- Bấm biểu tượng mắt cạnh Word log để xem danh sách Viewer, gồm người chọn xem, người vào giữa ván và người đã bị loại còn trong phòng. Người vào muộn có thể chọn Player khi quay lại phòng chờ.
 - Trên Free4Talk, Player có thể gõ trước khi chờ. Bản nháp riêng tư đến khi tới lượt, lúc đó ô nhập sáng vàng và cả phòng thấy chữ đang gõ cùng trạng thái hợp lệ. Chỉ người tới lượt mới gửi được đáp án. Viewer và người bị loại chỉ xem.
 - Thanh âm lượng điều chỉnh hiệu ứng trên từng thiết bị. Bật lại loa sẽ khôi phục mức âm lượng trước khi tắt.
 - Nhập một từ chứa cụm đề liền nhau, đúng thứ tự, ở bất kỳ vị trí nào. Ví dụ, `party` hợp lệ với `AR`. Có thể nhập chính cụm đề nếu nó là một từ trong bộ từ, như `in` với `IN`. Không lặp từ trong cùng ván.
-- Sai được thử lại trong thời gian còn lại. Đúng thì chuyển lượt. Hết giờ mất một mạng. Host chọn ngẫu nhiên từ danh sách cụm của độ khó đang chọn trong [game.ts](src/game.ts), loại đề vừa dùng và bỏ qua người đã hết mạng.
-- Người cuối cùng còn mạng thắng. Ván kết thúc hòa khi đạt 300 lượt. Người vào muộn chờ ván sau. Người rời app trong lúc chơi bị loại khi host nhận danh sách mới.
+- Sai được thử lại trong thời gian còn lại. Đúng thì chuyển lượt. Hết giờ mất một mạng. Host chọn ngẫu nhiên ngay từ lượt đầu. Mỗi đề chỉ dùng một lần trong ván, kể cả khi hết giờ hoặc đổi host.
+- Người cuối cùng còn mạng thắng. Ván kết thúc hòa khi đạt 300 lượt. Người rời app trong lúc chơi bị loại khi host nhận danh sách mới.
 
-| Độ khó | Đề đầu | Độ dài cụm | Số đáp án mỗi cụm trước ván |
-| --- | --- | --- | --- |
-| Easy (mặc định) | AR | 2 | Từ 3.500 |
-| Medium | GO | 2 | 1.000–3.499 |
-| Hard | ICE | 3 | 301–999 |
+### Bộ đề tự sinh
 
-Các ngưỡng trên dùng số từ chứa cụm trong từ điển, không đo độ phổ biến trong giao tiếp. Thiết lập được giữ khi đổi host và quay lại phòng chờ.
+Trước `npm run dev`, `npm test` và `npm run build`, [prompts.mjs](prompts.mjs) duyệt từ điển cục bộ và đếm số từ khác nhau chứa từng cụm 2 hoặc 3 chữ liên tiếp. Mỗi từ chỉ đóng góp một lần cho mỗi cụm. Có 3.156 đề đạt ngưỡng 100 từ. File `src/prompts.generated.ts` được sinh tự động, không cần API.
+
+| Mức | Nhóm | Số từ chứa cụm | Số đề |
+| --- | --- | ---: | ---: |
+| 1 | Easy | ≥ 7.000 | 112 |
+| 2 | Easy | 3.500–6.999 | 119 |
+| 3 | Medium | 2.200–3.499 | 132 |
+| 4 | Medium | 1.500–2.199 | 157 |
+| 5 | Medium | 1.000–1.499 | 244 |
+| 6 | Hard | 650–999 | 338 |
+| 7 | Hard | 450–649 | 372 |
+| 8 | Hard | 301–449 | 441 |
+| 9 | Expert | 180–300 | 571 |
+| 10 | Expert | 100–179 | 670 |
+
+Trong mỗi mức, mỗi đáp án dài tối đa 6 chữ cộng 1 điểm cho cụm. Mỗi đáp án thuộc danh sách từ quen thuộc tự chọn trong script cộng thêm 20 điểm. Host bốc ngẫu nhiên hai lần từ các đề chưa dùng của mức hiện tại rồi lấy đề xếp cao hơn. Đây là cách ưu tiên từ dễ nghĩ ra, chưa đo tần suất hội thoại. Mức khởi đầu được giữ khi quay lại phòng chờ.
 
 Khi ván kết thúc, bảng xếp hạng chỉ gồm Player, kèm số từ đúng và số mạng. Người còn mạng đứng trước, người bị loại muộn hơn xếp trên người bị loại sớm hơn. Nếu hòa các tiêu chí này, ưu tiên số từ đúng, rồi đến thứ tự ban đầu. Pháo hoa chỉ hiện khi có người thắng và thiết bị cho phép chuyển động. Host nhấn **Back to lobby** để mọi người chọn lại vai trò trước ván tiếp theo.
 
@@ -80,7 +92,7 @@ Iframe A nhận gói từ parent và lấy ID người gửi từ `from` bên ng
 | --- | --- | --- |
 | `WHO` | Iframe → phòng hoặc host | Tìm host hoặc xin lại trạng thái. Host trả riêng `STATE`. |
 | `ACT` | Guest → host | Đề nghị chấm một từ. Trong phòng chờ, người tham gia gửi `!player` hoặc `!viewer`, chỉ host được dùng `!start`. Lệnh `!reset` chỉ được xử lý từ host khi đã kết thúc. |
-| `STATE` | Host → một người hoặc cả phòng | Gửi `term, rev, round, s, ms`. `s` chứa cấu hình, trạng thái ván, danh sách và mạng, số lượt, vị trí hiện tại, đề, lịch sử từ đúng và cờ hết giờ. |
+| `STATE` | Host → một người hoặc cả phòng | Gửi `term, rev, round, s, ms`. `s` chứa cấu hình, trạng thái ván, danh sách và mạng, số lượt, vị trí hiện tại, đề, các đề đã dùng (`drawn`), lịch sử từ đúng và cờ hết giờ. |
 | `DRAFT` | Player đến lượt → phòng | Tối đa một bản cập nhật mỗi 100 ms. Máy nhận kiểm tra người gửi, `term, round, turn, seq` và tự kiểm tra từ. Chỉ chia sẻ tối đa 32 chữ cái tiếng Anh. Bản nháp và cờ `rejected` chỉ phục vụ hiển thị, không ghi vào lịch sử hay thay đổi lượt. |
 | `PING` | Host → phòng | Gửi `term, rev, ms` sau khoảng 2,5 giây không phát cập nhật. Nếu thiếu phiên bản, guest xin lại `STATE`. |
 | `CAND` | Các iframe còn giữ trạng thái → phòng | Trao đổi `term, rev` khi cần bầu host mới. |

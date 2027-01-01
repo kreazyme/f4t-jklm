@@ -1,3 +1,4 @@
+import { levelFor } from "../src/levels.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -17,6 +18,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const words = new Set(readFileSync("public/words.txt", "utf8").split("\n"));
 test("word rules, lives and prompt supply", () => {
   const s = init(["a", "b"]);
+  s.prompt = "AR";
   assert.equal(check(s, " Party ", words), "");
   assert.equal(check(s, "ar", words), "");
   assert.ok(check(s, "in", words));
@@ -46,18 +48,29 @@ test("prompt groups match their dictionary ranges", () => {
     }
     for (const g of grams) counts.set(g, (counts.get(g) ?? 0) + 1);
   }
+  const generated = levels.flatMap((level) => pools[level]);
+  assert.equal(new Set(generated).size, generated.length);
+  assert.equal(
+    generated.length,
+    [...counts.values()].filter((n) => n >= 100).length,
+  );
   for (const level of levels)
-    for (const p of pools[level]) {
-      const n = counts.get(p) ?? 0;
-      assert(
-        level === "Easy"
-          ? n >= 3500
-          : level === "Medium"
-            ? n >= 1000 && n < 3500
-            : n > 300 && n < 1000,
-        p + " " + n,
-      );
+    for (const prompt of pools[level])
+      assert.equal(levelFor(counts.get(prompt)), level, prompt);
+});
+test("no duplicate prompts in a 300 turn match, including after snapshots", () => {
+  for (const difficulty of levels) {
+    let s = init(["a", "b"], { ...defaults, difficulty });
+    for (let turn = 0; turn < 300; turn++) {
+      assert(!s.drawn.includes(s.prompt));
+      advance(s, "party");
+      if (turn === 99) s = structuredClone(s);
     }
+    assert.equal(s.phase, "over");
+    assert(valid(s, words));
+    s.drawn[1] = s.drawn[0];
+    assert(!valid(s, words));
+  }
 });
 test("one life eliminates immediately and the level determines the prompt", () => {
   for (const difficulty of levels) {
@@ -133,7 +146,7 @@ test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration
     add("b");
     add("c");
     await delay(1850);
-    sessions.get("b")!.configure({ lives: 5, difficulty: "Hard" });
+    sessions.get("b")!.configure({ lives: 5, difficulty: 10 });
     assert.equal(world("b").lives, 3);
     sessions.get("b")!.act("!start");
     sessions.get("a")!.act("party");
@@ -162,21 +175,26 @@ test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration
     sessions.get("b")!.act("party");
     await delay(30);
     assert.equal(world("a").turn, 0);
-    sessions.get("a")!.act("party");
+    sessions
+      .get("a")!
+      .act([...words].find((w) => !check(world("a"), w, words))!);
     await delay(30);
     receivers.get("b")!({ cmd: "MESSAGE", from: "a", data: stale });
     assert.equal(world("b").turn, 1);
     sessions
       .get("b")!
-      .act(
-        [...words].find((w) => w.includes(world("b").prompt.toLowerCase()))!,
-      );
+      .act([...words].find((w) => !check(world("b"), w, words))!);
     await delay(40);
     receivers.get("a")!({ cmd: "MESSAGE", from: "b", data: replay });
     assert.equal(world("a").turn, 2);
     add("d");
     await delay(50);
     assert.deepEqual(world("d"), world("a"));
+    assert.deepEqual(world("a").viewers, ["d"]);
+    assert(!world("a").players.some((p) => p.id === "d"));
+    sessions.get("d")!.act("!player");
+    await delay(30);
+    assert.deepEqual(world("a").viewers, ["d"]);
     receivers.get("c")!({ cmd: "DISPLAY_MODE", data: "MINIMIZED" });
     assert.ok(muted.get("c"));
     sessions.get("a")!.close();
@@ -187,7 +205,12 @@ test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration
       assert.equal(world(id).turn, 2);
       assert.equal(world(id).players[0].hp, 0);
       assert.equal(world(id).log.length, 2);
+      assert.deepEqual(world(id).viewers, ["d"]);
     }
+    sessions.get("d")!.close();
+    sync();
+    await delay(40);
+    assert.deepEqual(world("c").viewers, []);
   } finally {
     sessions.forEach((s) => s.close());
   }
@@ -232,13 +255,13 @@ test("standings exclude viewers and rank by survival before word count", () => {
   );
 });
 
-test("difficulty rises every two turns per starting player and caps at Hard", () => {
+test("difficulty rises every two turns per starting player and caps at Expert level 10", () => {
   for (const difficulty of levels) {
     const s = init(["a", "b", "c"], { ...defaults, difficulty }, ["c"]);
     for (let i = 0; i < 12; i++) {
       assert.equal(
         currentDifficulty(s),
-        levels[Math.min(2, levels.indexOf(difficulty) + Math.floor(i / 4))],
+        levels[Math.min(9, levels.indexOf(difficulty) + Math.floor(i / 4))],
       );
       assert(valid(s, words));
       advance(

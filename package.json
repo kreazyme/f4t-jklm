@@ -6,7 +6,10 @@
     "dev": "vite --port 8080",
     "build": "tsc && vite build",
     "test": "tsx --test test/*.test.ts",
-    "preview": "vite preview --port 8080"
+    "preview": "vite preview --port 8080",
+    "prebuild": "node prompts.mjs",
+    "predev": "node prompts.mjs",
+    "pretest": "node prompts.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^6.0.1",

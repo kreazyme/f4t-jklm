@@ -19,10 +19,12 @@ import {
 import "@fontsource/fredoka/latin-700.css";
 import "@fontsource/nunito/latin-800.css";
 import "./style.css";
+import { minimum } from "./levels.mjs";
 import { play, type View } from "./room";
 import { Fireworks } from "./Fireworks";
 import { Play, Eye, Crown, Trophy, Users } from "lucide-react";
 import {
+  levelName,
   currentDifficulty,
   check,
   durations,
@@ -219,7 +221,9 @@ function Lobby({
               <Heart fill="#ff6a91" stroke="none" size={16} />
               {s.lives}
             </span>
-            <span className="difficulty">{s.difficulty}</span>
+            <span className="difficulty">
+              Lv {s.difficulty} · {levelName(s.difficulty)}
+            </span>
           </div>
         </div>
         <div className="lobbyControls">
@@ -314,6 +318,44 @@ function Results({ v, reset }: { v: View; reset: () => void }) {
         )}
       </section>
     </main>
+  );
+}
+function Viewers({ v }: { v: View }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const viewers = v.members.filter(
+    (id) => !v.world.players.some((p) => p.id === id && p.hp > 0),
+  );
+  return (
+    <>
+      <button
+        className="viewerCount"
+        aria-label={`Viewers (${viewers.length})`}
+        onClick={() => dialog.current?.showModal()}
+      >
+        <Eye size={16} />
+        {viewers.length}
+      </button>
+      <dialog ref={dialog} className="viewerList" aria-label="Viewers">
+        <button
+          aria-label="Close viewers"
+          onClick={() => dialog.current?.close()}
+        >
+          <X size={18} />
+        </button>
+        <h2>Viewers · {viewers.length}</h2>
+        {viewers.length === 0 && <p>No one is watching yet.</p>}
+        {viewers.map((id, i) => (
+          <div key={id} className="member">
+            <Avatar i={i} />
+            <strong>
+              <Name id={id} v={v} />
+            </strong>
+            {id === v.host && <Crown aria-label="Host" size={17} />}
+            <span className="watchTag">Viewer</span>
+          </div>
+        ))}
+      </dialog>
+    </>
   );
 }
 function Board({
@@ -595,18 +637,18 @@ function Board({
                   "Time’s up! One life lost."
                 ) : (
                   <>
-                    {currentDifficulty(s)}
+                    Lv {currentDifficulty(s)} ·{" "}
+                    {levelName(currentDifficulty(s))}
                     {!local &&
                       !watching &&
-                      (mine
-                        ? " · Typing is public"
-                        : " · Private until your turn")}
+                      (mine ? " · Typing is public" : " · Private draft")}
                   </>
                 ))}
             </div>
           </>
         )}
         <section className="history">
+          <Viewers v={v} />
           <h2>
             <History size={16} />
             Word log <small>{s.log.length}</small>
@@ -816,10 +858,15 @@ function App() {
               ))}
             </div>
             <p>Starting difficulty</p>
-            <div className="options" role="group" aria-label="Difficulty">
+            <div
+              className="options levels"
+              role="group"
+              aria-label="Difficulty"
+            >
               {levels.map((level) => (
                 <button
                   key={level}
+                  aria-label={`Level ${level} ${levelName(level)}`}
                   aria-pressed={v.world.difficulty === level}
                   onClick={() => game.current?.configure({ difficulty: level })}
                 >
@@ -828,13 +875,15 @@ function App() {
               ))}
             </div>
             <div className="levelInfo" role="status">
-              {
-                {
-                  Easy: "Common letter pairs · AR, IN, ON",
-                  Medium: "Less common pairs · GO, SK, FL",
-                  Hard: "Three-letter groups · ICE, ASH, AIR",
-                }[v.world.difficulty]
-              }
+              {levelName(v.world.difficulty)} ·{" "}
+              {minimum[v.world.difficulty].toLocaleString("en-US")}
+              {v.world.difficulty === 1
+                ? "+"
+                : "–" +
+                  (minimum[v.world.difficulty - 1] - 1).toLocaleString(
+                    "en-US",
+                  )}{" "}
+              possible words
             </div>
             <p>Seconds per turn</p>
             <div className="options">
@@ -892,7 +941,7 @@ function App() {
             </p>
             <p>
               Difficulty increases every {2 * (v?.world.players.length || 2)}{" "}
-              turns up to Hard.
+              turns up to level 10 (Expert).
               {window !== parent &&
                 " Everyone sees the active player’s typing. Prepare your word privately until your turn."}
             </p>

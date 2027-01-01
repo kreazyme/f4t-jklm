@@ -102,7 +102,10 @@ export function play(
     const list = ids();
     if (!list.length) return;
     if (s.phase === "ready") s = init(list, s, s.viewers);
-    else if (s.phase === "playing") {
+    else {
+      s.viewers = list.filter((id) => !s!.players.some((p) => p.id === id));
+    }
+    if (s.phase === "playing") {
       for (const p of s.players)
         if (p.hp && !list.includes(p.id)) {
           p.hp = 0;
@@ -128,7 +131,8 @@ export function play(
     if (!room || cmd === "DISPLAY_MODE") return;
     room = r;
     if (host && !ids().includes(host)) electHost();
-    else reconcile();
+    else if (host === me()) reconcile();
+    else if (s && host) show();
   }
   let pending: Room | undefined;
   function start(r: Room) {

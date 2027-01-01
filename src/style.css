@@ -1110,6 +1110,9 @@ header {
   }
 }
 @media (max-width: 759px) and (max-height: 555px) {
+  .game .note {
+    margin-block: 4px 2px;
+  }
   .game .arena {
     width: min(100%, clamp(230px, calc(100dvh - 268px), 286px));
   }
@@ -1227,4 +1230,45 @@ header {
 .entries .row::after {
   content: "✓";
   color: #61dfcc;
+}
+.options.levels {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+.levels button {
+  width: 100%;
+}
+.history .viewerCount {
+  flex: none;
+  gap: 5px;
+  height: 28px;
+  width: auto;
+  padding: 0 9px;
+  font: inherit;
+  color: #d4befd;
+}
+.viewerList {
+  width: min(92vw, 390px);
+  max-height: 75dvh;
+  padding: 20px;
+  border: 1px solid #72569f;
+  border-radius: 22px;
+  background: #251e42;
+  color: #fcf8ff;
+  text-align: left;
+}
+.viewerList::backdrop {
+  background: #0c081fcc;
+}
+.viewerList > button {
+  float: right;
+  width: 32px;
+  height: 32px;
+}
+.viewerList h2 {
+  font-size: 22px;
+  margin: 3px 0 15px;
+}
+.viewerList .member {
+  font-size: 16px;
 }
