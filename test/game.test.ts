@@ -181,6 +181,12 @@ test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration
     await delay(40);
     sessions.get("a")!.act("!start");
     await delay(40);
+    assert.equal(world("b").phase, "countdown");
+    sessions
+      .get("a")!
+      .act([...words].find((w) => !check(world("a"), w, words))!);
+    assert.equal(world("a").turn, 0);
+    await delay(3150);
     assert.equal(world("b").phase, "playing");
     sessions.get("a")!.configure({ lives: 4 });
     assert.equal(world("a").lives, 3);
@@ -218,7 +224,8 @@ test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration
     for (const id of ["b", "c", "d"]) {
       assert.equal(views.get(id)?.host, "b");
       assert.equal(world(id).turn, 2);
-      assert.equal(world(id).players[0].hp, 0);
+      assert.equal(world(id).players[0].hp, 3);
+      assert.equal(views.get(id)?.waiting?.seat, 0);
       assert.equal(world(id).log.length, 2);
       assert.deepEqual(world(id).viewers, ["d"]);
     }

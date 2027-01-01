@@ -7,7 +7,7 @@ import {
   type Settings,
   type World,
 } from "./game";
-import { connect } from "./session.mjs";
+import { connect, version } from "./session.mjs";
 export type View = {
   world: World;
   members: string[];
@@ -16,6 +16,7 @@ export type View = {
   end: number;
   round: number;
   local: boolean;
+  waiting?: { seat: number; until: number };
   draft?: { text: string };
 };
 type Room = {
@@ -32,6 +33,7 @@ export function play(
   mute: (m: boolean) => void,
   win = window,
   progress: (step: string) => void = () => {},
+  mismatch: (blocked: boolean) => void = () => {},
 ) {
   const local = win.parent === win;
   let room: Room,
@@ -54,7 +56,12 @@ export function play(
   const candidates = new Map<string, number>(),
     seen = new Set<string>();
   const rates = new Map<string, number[]>();
-  const left = () => Math.max(0, Math.round(end - now()));
+  const grace = 20000;
+  let away = new Map<number, number>();
+  let frozen: number | undefined;
+  let blocked = false;
+  const incompatible = new Set<string>();
+  const left = () => frozen ?? Math.max(0, Math.round(end - now()));
   let draft: View["draft"],
     pendingDraft: View["draft"],
     sentDraft: View["draft"];
@@ -69,11 +76,13 @@ export function play(
       draft = pendingDraft = sentDraft = undefined;
       sequence = 0;
     }
+    const earliest = [...away].sort((a, b) => a[1] - b[1])[0];
     render(
       s && host
         ? {
             world: structuredClone(s),
             members: ids(),
+            waiting: earliest && { seat: earliest[0], until: earliest[1] },
             host,
             me: me(),
             local,
@@ -85,7 +94,18 @@ export function play(
     );
   }
   function snapshot() {
-    return { t: "STATE", term, rev, round, s, ms: left() };
+    return {
+      t: "STATE",
+      term,
+      rev,
+      round,
+      s,
+      ms: left(),
+      away: [...away].map(([seat, until]) => [
+        seat,
+        Math.max(0, Math.round(until - now())),
+      ]),
+    };
   }
   function publish() {
     rev++;
@@ -105,16 +125,39 @@ export function play(
     else {
       s.viewers = list.filter((id) => !s!.players.some((p) => p.id === id));
     }
-    if (s.phase === "playing") {
-      for (const p of s.players)
-        if (p.hp && !list.includes(p.id)) {
+    if (s.phase === "playing" || s.phase === "countdown") {
+      const time = now();
+      for (const [seat, p] of s.players.entries()) {
+        const until = away.get(seat);
+        if (until !== undefined && time >= until) {
           p.hp = 0;
           p.outAt = s.turn;
+          away.delete(seat);
+        } else if (list.includes(p.id)) away.delete(seat);
+        else if (p.hp && until === undefined) away.set(seat, time + grace);
+      }
+      if (s.players.filter((p) => p.hp).length <= 1) {
+        s.phase = "over";
+        away.clear();
+        frozen = undefined;
+        end = 0;
+      } else {
+        if (!s.players[s.index].hp) {
+          if (s.phase === "countdown")
+            s.index = s.players.findIndex((p) => p.hp);
+          else {
+            frozen = undefined;
+            next();
+            s.miss = false;
+          }
         }
-      if (!s.players[s.index].hp) {
-        next();
-        s.miss = false;
-      } else if (s.players.filter((p) => p.hp).length <= 1) s.phase = "over";
+        if (end === 0) away.clear();
+        if (away.size) frozen ??= left();
+        else if (frozen !== undefined) {
+          end = time + frozen;
+          frozen = undefined;
+        }
+      }
     }
     publish();
   }
@@ -130,6 +173,9 @@ export function play(
   function update(r: Room, cmd: string) {
     if (!room || cmd === "DISPLAY_MODE") return;
     room = r;
+    for (const id of incompatible)
+      if (!ids().includes(id)) incompatible.delete(id);
+    if (!incompatible.size && !blocked) mismatch(false);
     if (host && !ids().includes(host)) electHost();
     else if (host === me()) reconcile();
     else if (s && host) show();
@@ -153,6 +199,8 @@ export function play(
   function apply(from: string, d: any) {
     if (
       !s ||
+      away.size ||
+      blocked ||
       host !== me() ||
       !ids().includes(from) ||
       d.term !== term ||
@@ -166,6 +214,7 @@ export function play(
     if (d.action === "!reset" && from === host && s.phase === "over") {
       s = init(ids(), s, s.viewers);
       round++;
+      if (incompatible.size) mismatch(true);
       end = 0;
       seen.clear();
       publish();
@@ -173,8 +222,9 @@ export function play(
     }
     if (s.phase === "ready") {
       if (d.action === "!start" && from === host && s.players.length >= 2) {
-        s.phase = "playing";
-        end = now() + s.seconds * 1000;
+        if (incompatible.size) return;
+        s.phase = "countdown";
+        end = now() + 3000;
         round++;
         seen.clear();
       } else if (d.action === "!viewer" || d.action === "!player") {
@@ -197,14 +247,14 @@ export function play(
       return;
     }
     if (
-      s.phase === "over" ||
+      s.phase !== "playing" ||
       s.players.length < 2 ||
       (!local && s.players[s.index].id !== from) ||
       typeof d.action !== "string" ||
       d.action.length > 32
     )
       return;
-    if (s.phase === "playing" && !left()) {
+    if (!left()) {
       next();
       publish();
       return;
@@ -230,7 +280,25 @@ export function play(
     } catch {
       return;
     }
+    if (blocked) return;
+    if (d.version !== version) {
+      if (
+        (d.t === "STATE" || d.t === "PING") &&
+        (from === (host || owner() || ids().sort()[0]) ||
+          (!s && d.t === "STATE" && number(d.term) && d.term > 0))
+      ) {
+        blocked = true;
+        mismatch(true);
+      } else if (host === me() && d.t === "WHO") {
+        incompatible.add(from);
+        if (s?.phase === "ready") mismatch(true);
+        room.send(from, snapshot());
+      }
+      return;
+    }
     if (d.t === "WHO") {
+      if (incompatible.delete(from) && !incompatible.size && !blocked)
+        mismatch(false);
       if (host === me()) room.send(from, snapshot());
       // Repeat the active draft for a new viewer after room sync.
       if (sentDraft && !pendingDraft) pendingDraft = sentDraft;
@@ -283,7 +351,7 @@ export function play(
       if (d.rev > rev) room.send(from, { t: "WHO" });
       else if (d.rev === rev) {
         last = time;
-        if (s.phase === "playing") {
+        if (!away.size && (s.phase === "playing" || s.phase === "countdown")) {
           end = time + d.ms;
           show();
         }
@@ -294,7 +362,18 @@ export function play(
       d.t !== "STATE" ||
       !number(d.round) ||
       !valid(d.s, words) ||
-      d.ms > d.s.seconds * 1000 ||
+      d.ms > (d.s.phase === "countdown" ? 3000 : d.s.seconds * 1000) ||
+      !Array.isArray(d.away) ||
+      d.away.length > d.s.players.length ||
+      !d.away.every(
+        (a: any) =>
+          Array.isArray(a) &&
+          a.length === 2 &&
+          number(a[0]) &&
+          d.s.players[a[0]]?.hp &&
+          number(a[1]) &&
+          a[1] <= grace,
+      ) ||
       d.term < term
     )
       return;
@@ -330,6 +409,8 @@ export function play(
     }
     host = from;
     s = d.s;
+    away = new Map(d.away.map(([seat, ms]: number[]) => [seat, time + ms]));
+    frozen = away.size ? d.ms : undefined;
     term = d.term;
     round = d.round;
     rev = d.rev;
@@ -339,7 +420,7 @@ export function play(
     show();
   }
   function tick() {
-    if (!room) return;
+    if (!room || blocked) return;
     const t = now();
     if (previousTick && t - previousTick > 7500) recoveryUntil = t + 3500;
     previousTick = t;
@@ -390,7 +471,12 @@ export function play(
       pendingDraft = undefined;
     }
     if (host === me()) {
-      if (s.phase === "playing" && !left()) {
+      if ([...away.values()].some((until) => until <= t)) reconcile();
+      else if (!away.size && s.phase === "countdown" && !left()) {
+        s.phase = "playing";
+        end = t + s.seconds * 1000;
+        publish();
+      } else if (!away.size && s.phase === "playing" && !left()) {
         next();
         publish();
       } else if (t - last > 2500) {
@@ -452,7 +538,7 @@ export function play(
       };
     },
     act(action: string, seat?: string) {
-      if (!s || !host) return;
+      if (!s || !host || away.size || blocked) return;
       const d = {
         t: "ACT",
         term,

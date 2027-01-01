@@ -1,3 +1,5 @@
+export const version =
+  typeof __ROOM_VERSION__ === "string" ? __ROOM_VERSION__ : "test";
 const origin = "https://www.free4talk.com";
 export function connect(
   { start, update, receive, mute, progress = (_step) => {} },
@@ -20,7 +22,12 @@ export function connect(
       );
       if (!to.length) return false;
       parent.postMessage(
-        { cmd: "MESSAGE", protocol, to: to.join("|"), data },
+        {
+          cmd: "MESSAGE",
+          protocol,
+          to: to.join("|"),
+          data: { ...data, version },
+        },
         origin,
       );
       return true;

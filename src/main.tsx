@@ -251,7 +251,7 @@ function Lobby({
             {count < 2
               ? "At least 2 players are needed to start."
               : host === me
-                ? "The timer starts as soon as you press Start."
+                ? "Start begins a 3-second countdown."
                 : "Waiting for the host to start…"}
           </p>
           {host === me && (
@@ -357,6 +357,44 @@ function Viewers({ v }: { v: View }) {
     </>
   );
 }
+function Intermission({ v }: { v: View }) {
+  const until = v.waiting?.until ?? v.end;
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => refresh((n) => n + 1), 100);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(1, Math.ceil((until - performance.now()) / 1000));
+  return (
+    <main className="prelude intermission">
+      <div role="status">
+        <h1>
+          {v.waiting
+            ? `Waiting for Player ${v.waiting.seat + 1}`
+            : "Get ready!"}
+        </h1>
+        <strong key={seconds}>
+          {seconds}
+          {v.waiting && "s"}
+        </strong>
+        <p>
+          {v.waiting
+            ? "Game paused · Reconnecting…"
+            : "First turn starts after the countdown."}
+        </p>
+      </div>
+    </main>
+  );
+}
+function Highlight({ text, prompt }: { text: string; prompt: string }) {
+  return (
+    <>
+      {text
+        .split(new RegExp("(" + prompt + ")", "gi"))
+        .map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}
+    </>
+  );
+}
 function Board({
   preview,
   v,
@@ -392,6 +430,7 @@ function Board({
     if (s.log.length > last.words) sound("correct");
   }, [s.turn, v.round]);
   const field = useRef<HTMLInputElement>(null);
+  const mirror = useRef<HTMLDivElement>(null);
   const p = s.players[s.index],
     over = s.phase === "over",
     mine = local || p.id === me;
@@ -560,59 +599,71 @@ function Board({
         </section>
         {!over && (
           <>
-            <div className={mine ? "hint" : "hint remote"}>
-              {mine ? (
-                <>
-                  Type a word containing <em>{s.prompt}</em>
-                </>
-              ) : live?.text ? (
-                <span className="live">{live.text}</span>
-              ) : watching ? (
-                "Watching · Join next round"
-              ) : (
-                "Waiting for a word…"
-              )}
-            </div>
+            {!mine && (
+              <div className="hint remote">
+                {live?.text ? (
+                  <span className="live">
+                    <Highlight text={live.text} prompt={s.prompt} />
+                  </span>
+                ) : watching ? (
+                  "Watching · Join next round"
+                ) : (
+                  "Waiting for a word…"
+                )}
+              </div>
+            )}
             <div
               ref={entry}
               className={"word-entry" + (mine ? " my-turn" : "")}
               role="group"
               aria-label="Answer"
             >
-              <input
-                ref={field}
-                enterKeyHint="send"
-                onKeyDown={(event) => {
-                  if (
-                    event.key !== "Enter" ||
-                    event.nativeEvent.isComposing ||
-                    event.nativeEvent.keyCode === 229
-                  )
-                    return;
-                  event.preventDefault();
-                  if (!event.repeat) submitWord();
-                }}
-                aria-invalid={!!error}
-                value={text}
-                maxLength={32}
-                disabled={watching}
-                onChange={(e) => {
-                  if (mine) preview(e.target.value);
-                  set(e.target.value);
-                  warn("");
-                }}
-                aria-label="English word"
-                placeholder={
-                  mine
-                    ? "Type your word…"
-                    : watching
-                      ? "Watching…"
-                      : "Prepare a word…"
-                }
-                spellCheck={false}
-                autoComplete="off"
-                autoCapitalize="off"
-              />
+              <div className="word-field">
+                {mine && (
+                  <div className="mirror" aria-hidden="true" ref={mirror}>
+                    <Highlight text={text} prompt={s.prompt} />
+                  </div>
+                )}
+                <input
+                  onScroll={(event) => {
+                    if (mirror.current)
+                      mirror.current.scrollLeft =
+                        event.currentTarget.scrollLeft;
+                  }}
+                  ref={field}
+                  enterKeyHint="send"
+                  onKeyDown={(event) => {
+                    if (
+                      event.key !== "Enter" ||
+                      event.nativeEvent.isComposing ||
+                      event.nativeEvent.keyCode === 229
+                    )
+                      return;
+                    event.preventDefault();
+                    if (!event.repeat) submitWord();
+                  }}
+                  aria-invalid={!!error}
+                  value={text}
+                  maxLength={32}
+                  disabled={watching}
+                  onChange={(e) => {
+                    if (mine) preview(e.target.value);
+                    set(e.target.value);
+                    warn("");
+                  }}
+                  aria-label="English word"
+                  placeholder={
+                    mine
+                      ? "Type your word…"
+                      : watching
+                        ? "Watching…"
+                        : "Prepare a word…"
+                  }
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                />
+              </div>
               <button
                 type="button"
                 onClick={submitWord}
@@ -672,6 +723,7 @@ function App() {
     [muted, silence] = useState(false),
     [step, progress] = useState("Loading dictionary…"),
     [slow, setSlow] = useState(false),
+    [incompatible, mismatch] = useState(false),
     [fail, failed] = useState(false);
   useEffect(() => {
     if (v) {
@@ -709,6 +761,7 @@ function App() {
       },
       window,
       progress,
+      mismatch,
     );
     const controller = new AbortController();
     fetch("./words.txt?v=b78af5ad", { signal: controller.signal })
@@ -792,8 +845,24 @@ function App() {
           </button>
         </div>
       </header>
+      {incompatible && (
+        <div className="overlay mismatch" role="alert">
+          <section>
+            <h1>Version mismatch</h1>
+            <p>
+              Everyone in this room needs the same game version. Reload JKLM on
+              all devices.
+            </p>
+            <button className="again" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </section>
+        </div>
+      )}
       {v ? (
-        v.world.phase === "ready" ? (
+        v.waiting || v.world.phase === "countdown" ? (
+          <Intermission v={v} />
+        ) : v.world.phase === "ready" ? (
           <Lobby
             v={v}
             act={(command, seat) => game.current?.act(command, seat)}
@@ -935,8 +1004,8 @@ function App() {
             </p>
             <p>
               Choose Player to compete or Viewer to watch. The host starts the
-              timer. Each turn lasts {v?.world.seconds ?? 15} seconds. Miss and
-              lose a life. The last player standing wins.
+              3-second countdown. Each turn lasts {v?.world.seconds ?? 15}{" "}
+              seconds. Miss and lose a life. The last player standing wins.
             </p>
             <p>
               Each player starts with {v?.world.lives ?? 3}{" "}

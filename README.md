@@ -22,14 +22,14 @@ Tài liệu Free4Talk gồm [quy định](https://github.com/daoquangphuong/app-
 ## Luật chơi
 
 - Trong phòng chờ, chọn **Player** để chơi hoặc **Viewer** để xem. Khi chơi chung máy, chọn vai trò cho từng vị trí. Trong Free4Talk, mỗi người chỉ đổi được vai trò của mình. Host có thể là Viewer.
-- Host nhấn **Start** khi có ít nhất 2 Player. Trong **Game settings**, host chọn 1–5 mạng mỗi người (mặc định 3) và độ khó ban đầu. Đồng hồ chạy ngay từ lượt đầu tiên. Mỗi lượt có 10, 15, 20 hoặc 30 giây, mặc định 15.
+- Host nhấn **Start** khi có ít nhất 2 Player. Trong **Game settings**, host chọn 1–5 mạng mỗi người (mặc định 3) và độ khó ban đầu. Host đếm ngược 3–2–1 trước khi mở ô nhập và bắt đầu tính giờ lượt đầu. Mỗi lượt có 10, 15, 20 hoặc 30 giây, mặc định 15.
 - Host chọn **Easy** (mặc định, mức 1), **Medium** (mức 3) hoặc **Hard** (mức 6). Expert chỉ xuất hiện khi ván chơi đạt mức 9 hoặc 10. Cứ sau `3 × số Player ban đầu` lượt, tăng một mức cho đến 10. Thời gian mỗi lượt giữ nguyên.
 - Bấm biểu tượng mắt cạnh Word log để xem danh sách Viewer, gồm người chọn xem, người vào giữa ván và người đã bị loại còn trong phòng. Người vào muộn có thể chọn Player khi quay lại phòng chờ.
 - Trên Free4Talk, Player có thể gõ trước khi chờ. Bản nháp riêng tư đến khi tới lượt, lúc đó ô nhập sáng vàng và cả phòng thấy chữ đang gõ mà không thấy đánh giá đúng/sai. Người nhập nhận thông báo lỗi riêng sau khi gửi. Chỉ người tới lượt mới gửi được đáp án. Viewer và người bị loại chỉ xem.
 - Thanh âm lượng điều chỉnh hiệu ứng trên từng thiết bị. Bật lại loa sẽ khôi phục mức âm lượng trước khi tắt.
-- Nhập một từ chứa cụm đề liền nhau, đúng thứ tự, ở bất kỳ vị trí nào. Ví dụ, `party` hợp lệ với `AR`. Có thể nhập chính cụm đề nếu nó là một từ trong bộ từ, như `in` với `IN`. Không lặp từ trong cùng ván.
+- Nhập một từ chứa cụm đề liền nhau, đúng thứ tự, ở bất kỳ vị trí nào. Ví dụ, `party` hợp lệ với `AR`. Có thể nhập chính cụm đề nếu nó là một từ trong bộ từ, như `in` với `IN`. Cụm khớp được tô sáng trong ô nhập và bản nháp công khai, kể cả khi từ chưa hợp lệ. Không lặp từ trong cùng ván.
 - Sai được thử lại trong thời gian còn lại. Đúng thì chuyển lượt. Hết giờ mất một mạng. Host chọn ngẫu nhiên ngay từ lượt đầu. Mỗi đề chỉ dùng một lần trong ván, kể cả khi hết giờ hoặc đổi host.
-- Người cuối cùng còn mạng thắng. Ván kết thúc hòa khi đạt 300 lượt. Người rời app trong lúc chơi bị loại khi host nhận danh sách mới.
+- Người cuối cùng còn mạng thắng. Ván kết thúc hòa khi đạt 300 lượt. Khi Player còn mạng rời danh sách phòng, host tạm dừng đồng hồ và giữ chỗ 20 giây cho từng người. Quay lại với cùng ID trước hạn sẽ giữ mạng và thời gian còn lại. Hết hạn thì bị loại. ID mới chỉ được xem. Cần ít nhất một máy còn giữ trạng thái ván.
 
 ### Bộ đề tự sinh
 
@@ -70,12 +70,14 @@ Free4Talk không tự chuyển vai trò `OWNER` khi người đó rời đi. JKL
 2. ID chỉ có phạm vi phòng. Danh sách chỉ gồm người đang mở app. Tên hiển thị qua iframe hồ sơ của Free4Talk. Khi thu nhỏ, game tắt âm thanh và tiếp tục đồng bộ.
 3. Mọi gói game đi qua `MESSAGE` với TCP. Khi gửi cho nhiều người, trường `to` nối các ID bằng `|` và loại người gửi. Host xử lý thao tác của chính mình trực tiếp qua cùng hàm `apply` như guest.
 
+Mỗi gói mang `version` được tạo khi build từ logic phòng, luật chơi, bộ đề và từ điển. Khi phiên bản host không khớp, client dừng nhận trạng thái và hiện **Version mismatch** cùng nút **Reload**. Khi host phát hiện người dùng bản cũ trong phòng chờ, mọi người cần mở lại cùng bản. Client cũ chưa hỗ trợ kiểm tra phiên bản có thể phải đóng rồi mở lại app thủ công.
+
 Ví dụ, guest B gửi từ cho host A. Các ID và nonce dưới đây chỉ để minh họa.
 
 ```json
 {
   "cmd": "MESSAGE", "protocol": "TCP", "to": "A",
-  "data": { "t": "ACT", "term": 0, "round": 1, "turn": 1, "nonce": "demo-1", "action": "paint" }
+  "data": { "version": "0123456789abcdef", "t": "ACT", "term": 0, "round": 1, "turn": 1, "nonce": "demo-1", "action": "paint" }
 }
 ```
 
@@ -84,7 +86,7 @@ Iframe A nhận gói từ parent và lấy ID người gửi từ `from` bên ng
 ```json
 {
   "cmd": "MESSAGE", "from": "B",
-  "data": { "t": "ACT", "term": 0, "round": 1, "turn": 1, "nonce": "demo-1", "action": "paint" }
+  "data": { "version": "0123456789abcdef", "t": "ACT", "term": 0, "round": 1, "turn": 1, "nonce": "demo-1", "action": "paint" }
 }
 ```
 
@@ -92,7 +94,7 @@ Iframe A nhận gói từ parent và lấy ID người gửi từ `from` bên ng
 | --- | --- | --- |
 | `WHO` | Iframe → phòng hoặc host | Tìm host hoặc xin lại trạng thái. Host trả riêng `STATE`. |
 | `ACT` | Guest → host | Đề nghị chấm một từ. Trong phòng chờ, người tham gia gửi `!player` hoặc `!viewer`, chỉ host được dùng `!start`. Lệnh `!reset` chỉ được xử lý từ host khi đã kết thúc. |
-| `STATE` | Host → một người hoặc cả phòng | Gửi `term, rev, round, s, ms`. `s` chứa cấu hình, trạng thái ván, danh sách và mạng, số lượt, vị trí hiện tại, đề, các đề đã dùng (`drawn`), lịch sử từ đúng và cờ hết giờ. |
+| `STATE` | Host → một người hoặc cả phòng | Gửi `term, rev, round, s, ms, away`. Mỗi mục trong `away` chứa vị trí và thời gian giữ chỗ còn lại bằng mili giây. Khi tạm dừng, `ms` giữ nguyên. `s` chứa cấu hình, trạng thái ván, danh sách và mạng, số lượt, vị trí hiện tại, đề, các đề đã dùng (`drawn`), lịch sử từ đúng và cờ hết giờ. |
 | `DRAFT` | Player đến lượt → phòng | Tối đa một bản cập nhật mỗi 100 ms. Máy nhận kiểm tra người gửi, `term, round, turn, seq`. Chỉ chia sẻ tối đa 32 chữ cái tiếng Anh. Bản nháp chỉ phục vụ hiển thị, không ghi vào lịch sử hay thay đổi lượt. |
 | `PING` | Host → phòng | Gửi `term, rev, ms` sau khoảng 2,5 giây không phát cập nhật. Nếu thiếu phiên bản, guest xin lại `STATE`. |
 | `CAND` | Các iframe còn giữ trạng thái → phòng | Trao đổi `term, rev` khi cần bầu host mới. |

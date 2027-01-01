@@ -59,6 +59,8 @@ try {
       sync();
     };
     window.mode = (id, value) => send(id, "DISPLAY_MODE", value);
+    window.oldHost = () =>
+      send("d", "MESSAGE", { t: "STATE", version: "old" }, "b");
     window.packets = [];
     window.addEventListener("message", (e) => {
       if (e.origin !== origin) return;
@@ -146,7 +148,18 @@ try {
   await frame("b").getByRole("button", { name: "Player", exact: true }).click();
   await frame("a").getByText("3 players").waitFor();
   await frame("a").getByRole("button", { name: "Start" }).click();
+  for (const n of [3, 2, 1])
+    await frame("b")
+      .locator(".intermission")
+      .getByText(String(n), { exact: true })
+      .waitFor();
   await ready("a");
+  assert.equal(
+    await frame("a")
+      .getByText(/Type a word containing/)
+      .count(),
+    0,
+  );
   const waiting = frame("b").getByLabel("English word");
   assert(await waiting.isEnabled());
   await waiting.fill("private");
@@ -180,7 +193,20 @@ try {
     5,
   );
   await active.fill(first);
-  await frame("c").getByText(first, { exact: true }).waitFor();
+  await frame("c").locator(".live mark").first().waitFor();
+  for (const [id, cls] of [
+    ["a", ".mirror"],
+    ["c", ".live"],
+  ])
+    assert.equal(
+      (
+        await frame(id)
+          .locator(cls + " mark")
+          .first()
+          .textContent()
+      ).toUpperCase(),
+      firstPrompt,
+    );
   assert.equal(await frame("c").locator(".hint").innerText(), first);
   await active.press("Enter");
   await ready("b");
@@ -215,15 +241,23 @@ try {
   await frame("d").locator(".viewerList").getByText("You").waitFor();
   await frame("d").getByLabel("Close viewers").click();
   await active.fill("preview");
-  await frame("d").getByText("preview", { exact: true }).waitFor();
+  await frame("d").locator(".live").filter({ hasText: "preview" }).waitFor();
+  const savedPrompt = await frame("a").locator(".bomb span").innerText();
   await drop("a");
-  await frame("b").getByText("Out", { exact: true }).waitFor();
-  await ready("b");
+  await frame("b").getByText("Waiting for Player 1").waitFor();
   await add("a");
-  await frame("a").getByText(answer, { exact: true }).waitFor();
-  assert(await frame("a").locator(".word-entry input").isDisabled());
+  await ready("a");
+  assert.equal(await frame("a").locator(".bomb span").innerText(), savedPrompt);
+  assert.equal(
+    await frame("a").locator(".person.current .hearts svg").count(),
+    5,
+  );
+  await drop("a");
   await drop("c");
-  await frame("b").getByText("You win!").waitFor();
+  await frame("b")
+    .getByText(/Waiting for Player/)
+    .waitFor();
+  await frame("b").getByText("You win!").waitFor({ timeout: 25000 });
   await frame("d").getByText("Leaderboard").waitFor();
   assert.equal(await frame("d").locator(".score").count(), 3);
   assert.equal(await frame("b").locator(".fireworks").count(), 1);
@@ -255,6 +289,9 @@ try {
   assert(Math.abs(tip.x + tip.width / 2 - board.x - board.width / 2) < 1);
   assert(tip.y < board.y + board.height / 2);
   await frame("b").locator(".arena").screenshot({ path: "/tmp/word16.png" });
+  await page.evaluate(() => window.oldHost());
+  await frame("d").getByText("Version mismatch").waitFor();
+  assert(await frame("d").getByRole("button", { name: "Reload" }).isVisible());
   assert.deepEqual(errors, []);
   console.log(
     "Chrome multiplayer OK",

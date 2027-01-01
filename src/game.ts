@@ -36,7 +36,7 @@ export function validSettings(s: Settings) {
 }
 export type Player = { id: string; hp: number; outAt?: number };
 export type World = Settings & {
-  phase: "ready" | "playing" | "over";
+  phase: "ready" | "countdown" | "playing" | "over";
   players: Player[];
   viewers: string[];
   turn: number;
@@ -115,7 +115,7 @@ export function valid(s: any, words: Set<string>): s is World {
   return (
     !!s &&
     validSettings(s) &&
-    ["playing", "ready", "over"].includes(s.phase) &&
+    ["playing", "countdown", "ready", "over"].includes(s.phase) &&
     Array.isArray(s.players) &&
     Array.isArray(s.viewers) &&
     s.viewers.every(

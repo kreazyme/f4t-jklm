@@ -47,6 +47,8 @@ try {
     .first()
     .click();
   await page.getByRole("button", { name: "Start" }).click();
+  await page.getByText("Get ready!").waitFor();
+  await page.locator(".person").first().waitFor();
   assert.equal(await page.locator(".person").count(), 4);
   await page.getByText("10s").waitFor();
   const prompt = await page.locator(".bomb span").innerText();

@@ -1295,3 +1295,70 @@ header {
 .viewerList .member {
   font-size: 16px;
 }
+.overlay.mismatch {
+  z-index: 10;
+}
+.intermission {
+  min-height: calc(100dvh - var(--header-size));
+  padding: 18px;
+  justify-content: center;
+  text-align: center;
+}
+.intermission strong {
+  display: block;
+  color: #ffcf55;
+  font:
+    700 clamp(72px, 18vmin, 140px) Fredoka,
+    sans-serif;
+  text-shadow:
+    0 6px #9b542d,
+    0 12px #120b26;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .intermission strong {
+    animation: count-in 0.3s ease-out;
+  }
+  @keyframes count-in {
+    from {
+      transform: scale(0.75);
+      opacity: 0.35;
+    }
+  }
+}
+.word-field {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.word-field input,
+.mirror {
+  width: 100%;
+  display: block;
+  padding: 0;
+  margin: 0;
+  font:
+    800 20px/30px Nunito,
+    sans-serif;
+  text-align: left;
+  white-space: pre;
+}
+.mirror {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  color: transparent;
+}
+.word-field input {
+  position: relative;
+  caret-color: white;
+}
+mark {
+  background: #ffcf55;
+  color: #241438;
+  border-radius: 4px;
+}
+.mirror mark {
+  color: transparent;
+  background: #8058ba;
+}
