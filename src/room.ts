@@ -16,7 +16,7 @@ export type View = {
   end: number;
   round: number;
   local: boolean;
-  draft?: { text: string; rejected: boolean };
+  draft?: { text: string };
 };
 type Room = {
   me: { id: string };
@@ -248,14 +248,12 @@ export function play(
         !number(d.seq) ||
         d.seq <= sequence ||
         typeof d.text !== "string" ||
-        !/^[a-zA-Z]{0,32}$/.test(d.text) ||
-        typeof d.rejected !== "boolean"
+        !/^[a-zA-Z]{0,32}$/.test(d.text)
       )
         return;
       sequence = d.seq;
       draft = {
         text: d.text,
-        rejected: d.rejected && !!check(s, d.text, words),
       };
       show();
       return;
@@ -447,11 +445,10 @@ export function play(
       s = init(ids(), { ...s, ...change }, s.viewers);
       publish();
     },
-    preview(text: string, rejected = false) {
+    preview(text: string) {
       if (local || !draftKey || !s || s.players[s.index].id !== me()) return;
       pendingDraft = {
         text: /^[a-zA-Z]{0,32}$/.test(text) ? text : "",
-        rejected,
       };
     },
     act(action: string, seat?: string) {

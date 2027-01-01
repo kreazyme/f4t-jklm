@@ -19,7 +19,7 @@ import {
 import "@fontsource/fredoka/latin-700.css";
 import "@fontsource/nunito/latin-800.css";
 import "./style.css";
-import { minimum } from "./levels.mjs";
+import { minimum, turnsPerPlayer } from "./levels.mjs";
 import { play, type View } from "./room";
 import { Fireworks } from "./Fireworks";
 import { Play, Eye, Crown, Trophy, Users } from "lucide-react";
@@ -364,7 +364,7 @@ function Board({
 }: {
   v: View;
   words: Set<string>;
-  preview: (text: string, rejected?: boolean) => void;
+  preview: (text: string) => void;
   act: (w: string) => void;
 }) {
   const { world: s, me, host, local } = v;
@@ -404,7 +404,7 @@ function Board({
     const msg = check(s, text, words);
     warn(msg);
     if (msg) {
-      preview(text, true);
+      preview("");
       sound("wrong");
       set("");
       field.current?.focus();
@@ -430,7 +430,6 @@ function Board({
     if (mine && !over) field.current?.focus();
   }, [v.round, s.turn, mine, over]);
   const live = v.draft;
-  const invalid = live && check(s, live.text, words);
   const count = s.players.length;
   const startAngle = count === 2 ? 180 : count === 4 ? 225 : -90;
   const target = startAngle + (360 * s.index) / count;
@@ -560,20 +559,13 @@ function Board({
         </section>
         {!over && (
           <>
-            <div className="hint">
+            <div className={mine ? "hint" : "hint remote"}>
               {mine ? (
                 <>
                   Type a word containing <em>{s.prompt}</em>
                 </>
-              ) : live && (live.text || live.rejected) ? (
-                <span className={"live " + (invalid ? "error" : "correct")}>
-                  <span>{live.text || "…"}</span>
-                  {live.rejected
-                    ? "✗ Rejected"
-                    : invalid
-                      ? "✗ Invalid"
-                      : "✓ Valid"}
-                </span>
+              ) : live?.text ? (
+                <span className="live">{live.text}</span>
               ) : watching ? (
                 "Watching · Join next round"
               ) : (
@@ -805,7 +797,7 @@ function App() {
           />
         ) : (
           <Board
-            preview={(text, rejected) => game.current?.preview(text, rejected)}
+            preview={(text) => game.current?.preview(text)}
             v={v}
             words={dict.current}
             act={(w) => game.current?.act(w)}
@@ -932,8 +924,9 @@ function App() {
               . Short English words like <em>in</em> count for IN. No repeats.
             </p>
             <p>
-              Difficulty increases every {2 * (v?.world.players.length || 2)}{" "}
-              turns up to level 10 (Expert).
+              Difficulty increases every{" "}
+              {turnsPerPlayer * (v?.world.players.length || 2)} turns up to
+              level 10 (Expert).
               {window !== parent &&
                 " Everyone sees the active player’s typing. Prepare your word privately until your turn."}
             </p>

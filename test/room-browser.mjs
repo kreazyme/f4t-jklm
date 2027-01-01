@@ -141,11 +141,20 @@ try {
   const first = words.find((w) => w.includes(firstPrompt.toLowerCase()));
   const wrong = firstPrompt.includes("Q") ? "zzzz" : "qqqq";
   await active.fill(wrong);
-  await frame("b").locator(".live.error").getByText(wrong).waitFor();
+  await frame("b").getByText(wrong, { exact: true }).waitFor();
+  assert.equal(await frame("b").locator(".hint").innerText(), wrong);
+  assert(
+    await frame("b")
+      .locator(".live")
+      .evaluate(
+        (el) =>
+          document.querySelector(".word-entry").getBoundingClientRect().top -
+            el.getBoundingClientRect().bottom >=
+          16,
+      ),
+  );
   await active.press("Enter");
-  await frame("c")
-    .getByText(/Rejected/)
-    .waitFor();
+  await frame("b").getByText("Waiting for a word…").waitFor();
   await frame("a").getByText(`Include ${firstPrompt} in your word`).waitFor();
   assert.equal(await frame("a").locator(".word-entry input").inputValue(), "");
   assert.equal(
@@ -153,7 +162,8 @@ try {
     5,
   );
   await active.fill(first);
-  await frame("c").locator(".live.correct").getByText(first).waitFor();
+  await frame("c").getByText(first, { exact: true }).waitFor();
+  assert.equal(await frame("c").locator(".hint").innerText(), first);
   await active.press("Enter");
   await ready("b");
   assert.equal(await waiting.inputValue(), "private");
@@ -187,7 +197,7 @@ try {
   await frame("d").locator(".viewerList").getByText("You").waitFor();
   await frame("d").getByLabel("Close viewers").click();
   await active.fill("preview");
-  await frame("d").locator(".live").getByText("preview").waitFor();
+  await frame("d").getByText("preview", { exact: true }).waitFor();
   await drop("a");
   await frame("b").getByText("Out", { exact: true }).waitFor();
   await ready("b");

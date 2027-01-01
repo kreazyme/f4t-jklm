@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { levelFor, minimum } from "./src/levels.mjs";
+import { levelFor, minimum, turnsPerPlayer } from "./src/levels.mjs";
 
 // A small curated vocabulary for learners. Only words in the game dictionary
 // count. Short answers are a secondary signal, not corpus frequency data.
@@ -33,7 +33,7 @@ for (const row of stats.values()) {
 }
 const lines = groups.map((group, i) => {
   group.sort((a, b) => b.score - a.score || b.matches - a.matches);
-  if (i && group.length < (i === groups.length - 1 ? 300 : 32))
+  if (i && group.length < (i === groups.length - 1 ? 300 : 16 * turnsPerPlayer))
     throw Error("Insufficient prompts at level " + i);
   return i
     ? '  "' + group.map((x) => x.gram.toUpperCase()).join(" ") + '".split(" "),'

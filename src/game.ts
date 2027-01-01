@@ -1,3 +1,4 @@
+import { turnsPerPlayer } from "./levels.mjs";
 import { pools } from "./prompts.generated";
 export { pools };
 export const durations = [10, 15, 20, 30];
@@ -78,7 +79,9 @@ export function check(s: World, input: string, words: Set<string>) {
   return "";
 }
 export function currentDifficulty(s: World, turn = s.turn) {
-  const steps = Math.floor(turn / (2 * Math.max(1, s.players.length)));
+  const steps = Math.floor(
+    turn / (turnsPerPlayer * Math.max(1, s.players.length)),
+  );
   return levels[
     Math.min(levels.length - 1, levels.indexOf(s.difficulty) + steps)
   ];

@@ -1213,19 +1213,22 @@ header {
     0 0 0 4px #ffcf5526,
     0 0 24px #ffa53930;
 }
-.live {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  white-space: nowrap;
+.hint.remote {
+  min-width: 0;
+  padding-bottom: 8px;
 }
-.live span {
+@media (max-width: 759px) and (max-height: 620px) {
+  .hint.remote {
+    margin-top: -6px;
+    padding-bottom: 6px;
+  }
+}
+.live {
+  display: block;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #fcf8ff;
-}
-.correct {
-  color: #61dfcc;
 }
 .entries .row::after {
   content: "✓";

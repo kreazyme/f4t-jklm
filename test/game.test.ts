@@ -67,7 +67,7 @@ test("prompt groups match their dictionary ranges", () => {
   assert.equal(new Set(generated).size, generated.length);
   assert.equal(
     generated.length,
-    [...counts.values()].filter((n) => n >= 100).length,
+    [...counts.values()].filter((n) => n >= 120).length,
   );
   for (const level of levels)
     for (const prompt of pools[level])
@@ -270,13 +270,13 @@ test("standings exclude viewers and rank by survival before word count", () => {
   );
 });
 
-test("difficulty rises every two turns per starting player and caps at Expert level 10", () => {
+test("difficulty rises every three turns per starting player and caps at Expert level 10", () => {
   for (const difficulty of startingLevels) {
     const s = init(["a", "b", "c"], { ...defaults, difficulty }, ["c"]);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 60; i++) {
       assert.equal(
         currentDifficulty(s),
-        levels[Math.min(9, levels.indexOf(difficulty) + Math.floor(i / 4))],
+        levels[Math.min(9, levels.indexOf(difficulty) + Math.floor(i / 6))],
       );
       assert(valid(s, words));
       advance(
