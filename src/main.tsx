@@ -946,7 +946,7 @@ function App() {
             <div className="credits" role="region" aria-label="Credits">
               <h2>Credits</h2>
               <div>
-                Developed by <strong>Trần Đức Thông</strong>
+                Developed by <strong>kreazyme</strong>
               </div>
               <a
                 href="https://github.com/kreazyme/f4t-jklm"

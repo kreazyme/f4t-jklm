@@ -110,7 +110,7 @@ try {
   }
   await frame("a").getByLabel("How to play").click();
   const credits = frame("a").getByRole("region", { name: "Credits" });
-  await credits.getByText("Trần Đức Thông").waitFor();
+  await credits.getByText("kreazyme", { exact: true }).waitFor();
   assert.deepEqual(
     await credits
       .getByRole("link")
