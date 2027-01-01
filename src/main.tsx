@@ -29,7 +29,7 @@ import {
   check,
   durations,
   standings,
-  levels,
+  startingLevels,
   lifeOptions,
 } from "./game";
 const colors = ["#aa8aff", "#61dfcc", "#ffac70", "#fb80ae"];
@@ -221,9 +221,7 @@ function Lobby({
               <Heart fill="#ff6a91" stroke="none" size={16} />
               {s.lives}
             </span>
-            <span className="difficulty">
-              Lv {s.difficulty} · {levelName(s.difficulty)}
-            </span>
+            <span className="difficulty">{levelName(s.difficulty)}</span>
           </div>
         </div>
         <div className="lobbyControls">
@@ -858,24 +856,18 @@ function App() {
               ))}
             </div>
             <p>Starting difficulty</p>
-            <div
-              className="options levels"
-              role="group"
-              aria-label="Difficulty"
-            >
-              {levels.map((level) => (
+            <div className="options" role="group" aria-label="Difficulty">
+              {startingLevels.map((level) => (
                 <button
                   key={level}
-                  aria-label={`Level ${level} ${levelName(level)}`}
                   aria-pressed={v.world.difficulty === level}
                   onClick={() => game.current?.configure({ difficulty: level })}
                 >
-                  {level}
+                  {levelName(level)}
                 </button>
               ))}
             </div>
             <div className="levelInfo" role="status">
-              {levelName(v.world.difficulty)} ·{" "}
               {minimum[v.world.difficulty].toLocaleString("en-US")}
               {v.world.difficulty === 1
                 ? "+"

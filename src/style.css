@@ -1231,13 +1231,6 @@ header {
   content: "✓";
   color: #61dfcc;
 }
-.options.levels {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-}
-.levels button {
-  width: 100%;
-}
 .history .viewerCount {
   flex: none;
   gap: 5px;

@@ -7,6 +7,7 @@ import {
   advance,
   check,
   levels,
+  startingLevels,
   pools,
   defaults,
   standings,
@@ -49,6 +50,7 @@ test("word rules, lives and prompt supply", () => {
   assert(!valid({ ...s, lives: 0 }, words));
   assert(!valid({ ...s, lives: 6 }, words));
   assert(!valid({ ...s, difficulty: "Unknown" }, words));
+  assert(!valid({ ...s, difficulty: 10 }, words));
 });
 test("prompt groups match their dictionary ranges", () => {
   const counts = new Map<string, number>();
@@ -72,7 +74,7 @@ test("prompt groups match their dictionary ranges", () => {
       assert.equal(levelFor(counts.get(prompt)), level, prompt);
 });
 test("no duplicate prompts in a 300 turn match, including after snapshots", () => {
-  for (const difficulty of levels) {
+  for (const difficulty of startingLevels) {
     let s = init(["a", "b"], { ...defaults, difficulty });
     for (let turn = 0; turn < 300; turn++) {
       assert(!s.drawn.includes(s.prompt));
@@ -86,7 +88,7 @@ test("no duplicate prompts in a 300 turn match, including after snapshots", () =
   }
 });
 test("one life eliminates immediately and the level determines the prompt", () => {
-  for (const difficulty of levels) {
+  for (const difficulty of startingLevels) {
     const s = init(["a", "b"], { ...defaults, difficulty, lives: 1 });
     assert(valid(s, words));
     assert(pools[difficulty].includes(s.prompt));
@@ -159,7 +161,7 @@ test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration
     add("b");
     add("c");
     await delay(1850);
-    sessions.get("b")!.configure({ lives: 5, difficulty: 10 });
+    sessions.get("b")!.configure({ lives: 5, difficulty: 6 });
     assert.equal(world("b").lives, 3);
     sessions.get("b")!.act("!start");
     sessions.get("a")!.act("party");
@@ -269,9 +271,9 @@ test("standings exclude viewers and rank by survival before word count", () => {
 });
 
 test("difficulty rises every two turns per starting player and caps at Expert level 10", () => {
-  for (const difficulty of levels) {
+  for (const difficulty of startingLevels) {
     const s = init(["a", "b", "c"], { ...defaults, difficulty }, ["c"]);
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 40; i++) {
       assert.equal(
         currentDifficulty(s),
         levels[Math.min(9, levels.indexOf(difficulty) + Math.floor(i / 4))],

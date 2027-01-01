@@ -23,7 +23,7 @@ Tài liệu Free4Talk gồm [quy định](https://github.com/daoquangphuong/app-
 
 - Trong phòng chờ, chọn **Player** để chơi hoặc **Viewer** để xem. Khi chơi chung máy, chọn vai trò cho từng vị trí. Trong Free4Talk, mỗi người chỉ đổi được vai trò của mình. Host có thể là Viewer.
 - Host nhấn **Start** khi có ít nhất 2 Player. Trong **Game settings**, host chọn 1–5 mạng mỗi người (mặc định 3) và độ khó ban đầu. Đồng hồ chạy ngay từ lượt đầu tiên. Mỗi lượt có 10, 15, 20 hoặc 30 giây, mặc định 15.
-- Host chọn mức khởi đầu từ 1 đến 10, mặc định 1. Cứ sau `2 × số Player ban đầu` lượt, tăng một mức cho đến 10. Thời gian mỗi lượt giữ nguyên.
+- Host chọn **Easy** (mặc định, mức 1), **Medium** (mức 3) hoặc **Hard** (mức 6). Expert chỉ xuất hiện khi ván chơi đạt mức 9 hoặc 10. Cứ sau `2 × số Player ban đầu` lượt, tăng một mức cho đến 10. Thời gian mỗi lượt giữ nguyên.
 - Bấm biểu tượng mắt cạnh Word log để xem danh sách Viewer, gồm người chọn xem, người vào giữa ván và người đã bị loại còn trong phòng. Người vào muộn có thể chọn Player khi quay lại phòng chờ.
 - Trên Free4Talk, Player có thể gõ trước khi chờ. Bản nháp riêng tư đến khi tới lượt, lúc đó ô nhập sáng vàng và cả phòng thấy chữ đang gõ cùng trạng thái hợp lệ. Chỉ người tới lượt mới gửi được đáp án. Viewer và người bị loại chỉ xem.
 - Thanh âm lượng điều chỉnh hiệu ứng trên từng thiết bị. Bật lại loa sẽ khôi phục mức âm lượng trước khi tắt.

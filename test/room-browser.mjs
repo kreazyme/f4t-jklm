@@ -106,9 +106,21 @@ try {
   await frame("a").getByLabel("Game settings").click();
   await frame("a").getByRole("button", { name: "30s" }).click();
   await frame("a").getByRole("button", { name: "5 lives" }).click();
-  await frame("a").getByRole("button", { name: "Level 10 Expert" }).click();
+  const difficulty = frame("a").getByRole("group", { name: "Difficulty" });
+  assert.deepEqual(await difficulty.getByRole("button").allTextContents(), [
+    "Easy",
+    "Medium",
+    "Hard",
+  ]);
+  assert.equal(
+    await difficulty.getByText("Easy").getAttribute("aria-pressed"),
+    "true",
+  );
+  await difficulty.getByText("Medium").click();
+  await frame("b").getByText("Medium", { exact: true }).waitFor();
+  await difficulty.getByText("Hard").click();
   await frame("a").getByText("Done").click();
-  await frame("b").getByText("Lv 10 · Expert", { exact: true }).waitFor();
+  await frame("b").getByText("Hard", { exact: true }).waitFor();
   await frame("b").getByText("30s").waitFor();
   assert.equal(await frame("b").getByLabel("Game settings").count(), 0);
   await frame("b").getByRole("button", { name: "Viewer" }).click();
@@ -191,7 +203,7 @@ try {
   await frame("b").getByText("Back to lobby").click();
   await frame("d").getByText("Game lobby").waitFor();
   await frame("d").getByText("30s").waitFor();
-  await frame("d").getByText("Lv 10 · Expert", { exact: true }).waitFor();
+  await frame("d").getByText("Hard", { exact: true }).waitFor();
   await frame("d").getByText("5", { exact: true }).waitFor();
   await frame("d").getByRole("button", { name: "Player", exact: true }).click();
   await page.evaluate(() => window.populate());

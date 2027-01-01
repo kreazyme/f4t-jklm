@@ -3,10 +3,11 @@ export { pools };
 export const durations = [10, 15, 20, 30];
 export const lifeOptions = [1, 2, 3, 4, 5];
 export const levels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+export const startingLevels = [1, 3, 6] as const;
 export type Settings = {
   seconds: number;
   lives: number;
-  difficulty: (typeof levels)[number];
+  difficulty: (typeof startingLevels)[number];
 };
 export function levelName(level: number) {
   return level <= 2
@@ -29,7 +30,7 @@ export function validSettings(s: Settings) {
   return (
     durations.includes(s.seconds) &&
     lifeOptions.includes(s.lives) &&
-    levels.includes(s.difficulty)
+    startingLevels.includes(s.difficulty)
   );
 }
 export type Player = { id: string; hp: number; outAt?: number };
