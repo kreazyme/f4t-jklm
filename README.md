@@ -8,7 +8,7 @@ Mở trực tiếp để chơi 2–4 người chung máy. Nhấn biểu tượng
 
 ## Luật đang chạy
 
-PLAN.md là bản khảo sát ban đầu. Trong bản này 2–16 người, 3 mạng, mở đầu AR không tính giờ, sau đó 10, 15, 20 hoặc 30 giây mỗi lượt (mặc định 15). Nhập từ tiếng Anh tối đa 32 chữ chứa cụm liên tiếp. Không lặp từ. Tích 5 chữ đầu khác nhau được thêm 1 mạng, tối đa 5. Hòa ở lượt 300 để giới hạn kích thước snapshot. Người mở muộn xem đến ván sau. Thoát khi đang chơi bị loại. Host có thể bắt đầu lại sau khi kết thúc.
+PLAN.md là bản khảo sát ban đầu. Trong bản này 2–16 người, 3 mạng, mở đầu AR không tính giờ, sau đó 10, 15, 20 hoặc 30 giây mỗi lượt (mặc định 15). Nhập từ tiếng Anh tối đa 32 chữ chứa cụm liên tiếp. Không lặp từ. Bom nháy mỗi giây và đỏ dần trước khi nổ. Hòa ở lượt 300 để giới hạn kích thước snapshot. Người mở muộn xem đến ván sau. Thoát khi đang chơi bị loại. Host có thể bắt đầu lại sau khi kết thúc.
 
 ## Dữ liệu và kết nối
 

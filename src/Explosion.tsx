@@ -1,31 +1,3 @@
-// Short impact with a low kick and a decaying noise tail.
-export function boom(ctx: AudioContext) {
-  const t = ctx.currentTime;
-  const kick = ctx.createOscillator(),
-    gain = ctx.createGain();
-  kick.frequency.setValueAtTime(150, t);
-  kick.frequency.exponentialRampToValueAtTime(38, t + 0.27);
-  gain.gain.setValueAtTime(0.24, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
-  kick.connect(gain).connect(ctx.destination);
-  kick.start(t);
-  kick.stop(t + 0.45);
-  const buf = ctx.createBuffer(
-    1,
-    Math.floor(ctx.sampleRate * 0.6),
-    ctx.sampleRate,
-  );
-  const samples = buf.getChannelData(0);
-  for (let i = 0; i < samples.length; i++)
-    samples[i] = (Math.random() - 0.5) * 0.55 * (1 - i / samples.length) ** 3;
-  const noise = ctx.createBufferSource(),
-    filter = ctx.createBiquadFilter();
-  filter.frequency.setValueAtTime(4500, t);
-  filter.frequency.exponentialRampToValueAtTime(160, t + 0.5);
-  noise.buffer = buf;
-  noise.connect(filter).connect(ctx.destination);
-  noise.start(t);
-}
 const star = Array.from({ length: 30 }, (_, i) => {
   const a = (i * Math.PI) / 15,
     r = i % 2 ? 85 : 120 + (i % 5) * 8;

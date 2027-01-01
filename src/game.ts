@@ -3,7 +3,7 @@ export const prompts =
     " ",
   );
 export const durations = [10, 15, 20, 30];
-export type Player = { id: string; hp: number; letters: string };
+export type Player = { id: string; hp: number };
 export type World = {
   seconds: number;
   phase: "ready" | "playing" | "over";
@@ -18,7 +18,7 @@ export function init(ids: string[], seconds = 15): World {
   return {
     seconds,
     phase: "ready",
-    players: ids.slice(0, 16).map((id) => ({ id, hp: 3, letters: "" })),
+    players: ids.slice(0, 16).map((id) => ({ id, hp: 3 })),
     turn: 0,
     index: 0,
     prompt: "AR",
@@ -40,11 +40,6 @@ export function advance(s: World, word?: string) {
   s.miss = !word;
   if (word) {
     s.log.push({ w: word, i: s.index });
-    if (!p.letters.includes(word[0])) p.letters += word[0];
-    if (p.letters.length === 5) {
-      p.hp = Math.min(5, p.hp + 1);
-      p.letters = "";
-    }
   } else p.hp = Math.max(0, p.hp - 1);
   s.turn++;
   const alive = s.players.filter((p) => p.hp);
@@ -74,11 +69,7 @@ export function valid(s: any, words: Set<string>): s is World {
     s.players.length <= 16 &&
     s.players.every(
       (p: Player) =>
-        typeof p?.id === "string" &&
-        p.id.length <= 256 &&
-        num(p.hp, 5) &&
-        typeof p.letters === "string" &&
-        /^[a-z]{0,4}$/.test(p.letters),
+        typeof p?.id === "string" && p.id.length <= 256 && num(p.hp, 3),
     ) &&
     new Set(s.players.map((p: Player) => p.id)).size === s.players.length &&
     num(s.turn, 300) &&

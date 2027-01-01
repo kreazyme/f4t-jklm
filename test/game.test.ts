@@ -5,7 +5,7 @@ import { play, type View } from "../src/room";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 const words = new Set(readFileSync("public/words.txt", "utf8").split("\n"));
-test("word rules, lives, bonus and prompt supply", () => {
+test("word rules, lives and prompt supply", () => {
   const s = init(["a", "b"]);
   assert.equal(check(s, " Party ", words), "");
   assert.equal(check(s, "ar", words), "");
@@ -13,9 +13,8 @@ test("word rules, lives, bonus and prompt supply", () => {
   assert.ok(check(s, "", words));
   assert.ok(check(s, "art-2", words));
   assert.ok(check(s, "banana", words));
-  s.players[0].letters = "qwer";
   advance(s, "party");
-  assert.equal(s.players[0].hp, 4);
+  assert.equal(s.players[0].hp, 3);
   s.prompt = "AR";
   assert.match(check(s, "PARTY", words), /already/);
   s.players[1].hp = 1;
@@ -124,4 +123,25 @@ test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration
   } finally {
     sessions.forEach((s) => s.close());
   }
+});
+
+test("five different initials do not award lives", () => {
+  const s = init(["a", "b"]);
+  for (const w of [
+    "art",
+    "star",
+    "barn",
+    "cart",
+    "dark",
+    "farm",
+    "earn",
+    "gear",
+    "hard",
+    "yard",
+  ])
+    advance(s, w);
+  assert.deepEqual(s.players, [
+    { id: "a", hp: 3 },
+    { id: "b", hp: 3 },
+  ]);
 });

@@ -4,6 +4,14 @@ const browser = await chromium.launch({ channel: "chrome" });
 try {
   const page = await browser.newPage();
   page.on("pageerror", console.error);
+  await page.addInitScript(() => {
+    window.tones = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      window.tones++;
+      return start.apply(this, args);
+    };
+  });
   await page.goto("http://localhost:8080");
   await page.locator("input").waitFor();
   for (const [width, height] of [
@@ -54,12 +62,34 @@ try {
     return Math.abs(angle(active) - angle(arrow)) < 0.02;
   });
   assert(aligned);
+  const heat = () =>
+    page.locator(".heat").evaluate((el) => Number(el.style.opacity));
+  const tones = () => page.evaluate(() => window.tones);
+  const before = await tones();
+  await page.getByText("9s", { exact: true }).waitFor();
+  await page.waitForFunction(
+    () => document.querySelector(".bomb").getAnimations().length > 0,
+  );
+  assert((await tones()) > before);
+  const early = await heat();
+  await page.getByLabel("Toggle sound").click();
+  const muted = await tones();
+  await page.getByText("7s", { exact: true }).waitFor();
+  assert.equal(await tones(), muted);
+  await page.getByLabel("Toggle sound").click();
+  await page.getByText("2s", { exact: true }).waitFor();
+  assert((await heat()) > early);
+  await page.waitForTimeout(460);
+  await page.screenshot({ path: "/tmp/word-red.png" });
+  assert.equal(await page.locator(".bonus").count(), 0);
+  assert((await tones()) > muted);
   await page.getByText("Time’s up! One life lost.").waitFor();
   await page.locator(".blast").waitFor();
   await page.waitForTimeout(230);
   await page.screenshot({ path: "/tmp/wordblast.png" });
   await page.locator(".blast").waitFor({ state: "detached" });
   assert(await page.locator("input").isEnabled());
+  assert.equal(await heat(), 0);
   console.log("Browser OK");
 } finally {
   await browser.close();

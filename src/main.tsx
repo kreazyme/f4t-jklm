@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { Explosion, boom } from "./Explosion";
+import { unlockSound, closeSound, muteSound, sound } from "./sound";
+import { Explosion } from "./Explosion";
 import { createRoot } from "react-dom/client";
 import {
   Volume2,
@@ -21,20 +22,8 @@ import "./style.css";
 import { play, type View } from "./room";
 import { check, durations } from "./game";
 const colors = ["#aa8aff", "#61dfcc", "#ffac70", "#fb80ae"];
-let audio: AudioContext | undefined,
-  quiet = false,
+let quiet = false,
   hidden = false;
-function beep(freq: number) {
-  if (!audio || quiet || hidden) return;
-  const o = audio.createOscillator(),
-    g = audio.createGain();
-  o.frequency.value = freq;
-  g.gain.value = 0.06;
-  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.18);
-  o.connect(g).connect(audio.destination);
-  o.start();
-  o.stop(audio.currentTime + 0.2);
-}
 function Avatar({ i }: { i: number }) {
   return (
     <svg width="42" height="42" viewBox="0 0 44 44">
@@ -55,31 +44,56 @@ function Avatar({ i }: { i: number }) {
     </svg>
   );
 }
-function Clock({
-  end,
-  active,
-  seconds,
-}: {
-  end: number;
-  active: boolean;
-  seconds: number;
-}) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (active) {
-      const t = setInterval(() => tick(performance.now()), 100);
-      return () => clearInterval(t);
-    }
-  }, [active]);
-  const sec = active
-    ? Math.max(0, Math.ceil((end - performance.now()) / 1000))
+function useCountdown(v: View) {
+  const {
+    end,
+    world: { phase, seconds, turn },
+  } = v;
+  const [, update] = useState(0);
+  const active = phase === "playing";
+  const left = active
+    ? Math.max(
+        0,
+        Math.min(seconds, Math.ceil((end - performance.now()) / 1000)),
+      )
     : seconds;
-  return (
-    <span className={"clock " + (sec < 5 ? "urgent" : "")}>
-      <Timer size={18} />
-      {sec}s
-    </span>
-  );
+  useEffect(() => {
+    if (!active || !left) return;
+    // Recalculate at the next displayed second, even after a host correction.
+    const timer = setTimeout(
+      () => update((n) => n + 1),
+      Math.max(1, end - performance.now() - (left - 1) * 1000 + 1),
+    );
+    return () => clearTimeout(timer);
+  }, [end, active, left, turn]);
+  const last = useRef({ turn, left });
+  const bomb = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (last.current.turn !== turn) last.current = { turn, left };
+    if (!active || left >= last.current.left) return;
+    last.current.left = left;
+    if (!left || hidden) return;
+    sound(left <= 4 ? "alert" : "tick");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      bomb.current?.animate(
+        [
+          { scale: 1, filter: "brightness(1)" },
+          {
+            scale: left <= 4 ? 1.105 : 1.06,
+            filter: "brightness(1.42)",
+            offset: 0.28,
+          },
+          { scale: 1, filter: "brightness(1)" },
+        ],
+        { duration: 400, easing: "ease-out" },
+      );
+    }
+  }, [active, left, turn]);
+  return {
+    bomb,
+    left,
+    heat: active ? Math.min(1, (seconds - left) / (seconds - 1)) : 0,
+  };
 }
 function Board({
   v,
@@ -91,22 +105,27 @@ function Board({
   act: (w: string) => void;
 }) {
   const { world: s, me, host, local } = v;
+  const { bomb, left, heat } = useCountdown(v);
   const [text, set] = useState(""),
     [error, warn] = useState("");
-  const previous = useRef({ round: v.round, turn: s.turn });
+  const previous = useRef({
+    round: v.round,
+    turn: s.turn,
+    words: s.log.length,
+  });
   const [blast, setBlast] = useState(false);
   useEffect(() => {
     const last = previous.current;
-    previous.current = { round: v.round, turn: s.turn };
+    previous.current = { round: v.round, turn: s.turn, words: s.log.length };
     setBlast(false);
     if (last.round !== v.round || s.turn !== last.turn + 1 || hidden) return;
     if (s.miss) {
       setBlast(true);
-      if (audio && !quiet) boom(audio);
+      sound("boom");
       const timer = setTimeout(() => setBlast(false), 760);
       return () => clearTimeout(timer);
     }
-    if (s.log.length) beep(680);
+    if (s.log.length > last.words) sound("correct");
   }, [s.turn, v.round]);
   const field = useRef<HTMLInputElement>(null);
   const p = s.players[s.index],
@@ -162,7 +181,12 @@ function Board({
           {count > 8 && !mine && (
             <div className="active-name">{name(s.index)}</div>
           )}
-          {!over && <Clock seconds={s.seconds} end={v.end} active={!ready} />}
+          {!over && (
+            <span className={"clock " + (left < 5 ? "urgent" : "")}>
+              <Timer size={18} />
+              {left}s
+            </span>
+          )}
         </div>
         <section
           className={"arena" + (count > 8 ? " dense" : "")}
@@ -217,11 +241,15 @@ function Board({
           })}
           <div className="stage">
             <div className="halo" />
-            <div className="bomb">
+            <div className="bomb" ref={bomb}>
               <img
                 src="./fuse.svg"
                 alt=""
                 style={{ transform: "rotate(" + heading + "deg)" }}
+              />
+              <div
+                className="heat"
+                style={{ opacity: heat, transition: heat ? undefined : "none" }}
               />
               <span>{over ? "★" : s.prompt}</span>
             </div>
@@ -281,14 +309,11 @@ function Board({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!hidden && !quiet && window.AudioContext) {
-                  audio ??= new AudioContext();
-                  void audio.resume();
-                }
+                unlockSound();
                 const msg = check(s, text, words);
                 warn(msg);
                 if (msg) {
-                  beep(160);
+                  sound("wrong");
                   set("");
                   field.current?.focus();
                   if (
@@ -333,14 +358,6 @@ function Board({
                     ? "Time’s up! One life lost."
                     : "")}
             </div>
-            <div className="bonus">
-              {Array.from({ length: 5 }, (_, i) => (
-                <span key={i}>{p.letters[i]?.toUpperCase() || "·"}</span>
-              ))}
-              <b>+1</b>
-              <Heart fill="#ff7094" stroke="none" size={20} />
-            </div>
-            <div className="caption">Collect 5 different first letters</div>
           </>
         )}
       </article>
@@ -391,6 +408,8 @@ function App() {
     game = useRef<ReturnType<typeof play> | null>(null);
   useEffect(() => {
     let live = true;
+    window.addEventListener("pointerdown", unlockSound);
+    window.addEventListener("keydown", unlockSound);
     fetch("./words.txt")
       .then((r) => {
         if (!r.ok) throw Error();
@@ -401,15 +420,16 @@ function App() {
         dict.current = new Set(raw.trim().split("\n"));
         game.current = play(dict.current, show, (m) => {
           hidden = m;
-          if (m) void audio?.suspend();
-          else if (!quiet) void audio?.resume();
+          muteSound(hidden || quiet);
         });
       })
       .catch(() => failed(true));
     return () => {
       live = false;
+      window.removeEventListener("pointerdown", unlockSound);
+      window.removeEventListener("keydown", unlockSound);
       game.current?.close();
-      void audio?.close();
+      closeSound();
     };
   }, []);
   return (
@@ -437,7 +457,8 @@ function App() {
             onClick={() => {
               quiet = !quiet;
               silence(quiet);
-              if (!quiet && !hidden) void audio?.resume();
+              muteSound(quiet || hidden);
+              unlockSound();
             }}
           >
             {muted ? <VolumeX /> : <Volume2 />}
@@ -525,12 +546,12 @@ function App() {
             </p>
             <p>
               The first valid word starts play. Each following turn lasts{" "}
-              {v?.world.seconds ?? 15}
-              seconds. Miss and lose a life. The last player standing wins.
+              {v?.world.seconds ?? 15} seconds. Miss and lose a life. The last
+              player standing wins.
             </p>
             <p>
-              Start words with 5 different letters to earn a life (max 5). At
-              300 turns the game ends in a draw.
+              Each player starts with 3 lives. At 300 turns the game ends in a
+              draw.
             </p>
             <button className="again" onClick={() => toggle(false)}>
               Got it

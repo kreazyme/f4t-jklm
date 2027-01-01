@@ -24,7 +24,6 @@ h2,
 .status,
 .clock,
 form,
-.bonus,
 button,
 .row {
   display: flex;
@@ -43,7 +42,6 @@ h2,
 .status,
 .hint,
 .bomb,
-.bonus,
 .again {
   font-family: Fredoka, sans-serif;
   font-weight: 700;
@@ -176,7 +174,6 @@ form button,
   margin-bottom: 4px;
 }
 .note,
-.caption,
 p {
   color: #afa5ce;
   font-size: 14px;
@@ -188,25 +185,6 @@ p {
 .error,
 .urgent {
   color: #ff779c;
-}
-.bonus {
-  justify-content: center;
-  gap: 6px;
-  color: #e6dafe;
-}
-.bonus span {
-  width: 34px;
-  line-height: 34px;
-  border-radius: 10px;
-  background: #352853;
-  border: 1px solid #574477;
-  font-size: 19px;
-}
-.bonus b {
-  margin-left: 8px;
-}
-.caption {
-  margin-top: 8px;
 }
 .overlay {
   position: fixed;
@@ -307,9 +285,6 @@ h1 {
 .stage:has(.blast) .bomb {
   animation: rearm 0.74s ease-out;
 }
-article:has(.urgent) .bomb {
-  animation: fusePulse 0.52s ease-in-out infinite alternate;
-}
 .blast {
   position: absolute;
   pointer-events: none;
@@ -375,15 +350,8 @@ article:has(.urgent) .bomb {
     transform: scale(1);
   }
 }
-@keyframes fusePulse {
-  to {
-    filter: drop-shadow(0 0 18px #ff5d3f);
-    transform: rotate(2deg) scale(1.035);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .stage:has(.blast) .bomb,
-  article:has(.urgent) .bomb,
   .impact {
     animation: none;
   }
@@ -404,7 +372,7 @@ article {
 .arena {
   container-type: inline-size;
   position: relative;
-  width: min(100%, clamp(286px, calc(100dvh - 445px), 460px));
+  width: min(100%, clamp(286px, calc(100dvh - 385px), 460px));
   aspect-ratio: 1;
   margin: 4px auto 10px;
 }
@@ -629,9 +597,7 @@ form:has([aria-invalid="true"]) {
     font-size: 17px;
     margin-bottom: 8px;
   }
-  .caption {
-    margin-top: 2px;
-  }
+
   .history {
     margin-top: 8px;
   }
@@ -641,4 +607,23 @@ form:has([aria-invalid="true"]) {
   .bomb img {
     transition: none;
   }
+}
+
+.heat {
+  position: absolute;
+  width: 57%;
+  aspect-ratio: 1;
+  left: 50%;
+  top: 59.68%;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 20%,
+    #ffb492b3,
+    #ff3624db 40%,
+    #bb0818e6 75%,
+    #ff4029
+  );
+  box-shadow: 0 0 4cqw #ff371cc9;
+  transition: opacity 0.36s ease-out;
 }

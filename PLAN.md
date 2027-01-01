@@ -11,10 +11,9 @@ Game riêng cho nhóm bạn, dùng cơ chế tìm từ chứa cụm chữ dướ
 
 React + Vite + TypeScript. Tách logic thuần TypeScript khỏi React để dùng lại trên Node.js. Chơi chung thiết bị trước. Khi chơi qua mạng, mỗi phòng có một tiến trình xử lý tuần tự các sự kiện qua WebSocket. Server giữ đáp án, thời hạn, thứ tự và kết quả. Client chỉ vẽ trạng thái và gửi thao tác.
 
-- Lobby → playing → finished. Khóa cấu hình và phiên bản từ điển khi bắt đầu. Người vào muộn xem đến ván sau. Xáo thứ tự một lần. Mỗi người 3 mạng, tối đa 5.
+- Lobby → playing → finished. Khóa cấu hình và phiên bản từ điển khi bắt đầu. Người vào muộn xem đến ván sau. Xáo thứ tự một lần. Mỗi người 3 mạng.
 - Biến thể riêng dùng 45 giây mỗi người cho cả ván. Đồng hồ chỉ chạy khi đến lượt. Trả lời đúng được cộng 2 giây, tối đa 45. Hết giờ mất 1 mạng, nếu còn mạng thì nạp 15 giây cho lượt sau. Chuyển lượt và đổi đề sau khi đúng hoặc hết giờ. Bỏ qua người bị loại. Một người còn mạng thì kết thúc.
 - Chuẩn hóa trim, kiểm tra /^[A-Za-z]{1,32}$/, chuyển lowercase. Phải chứa cụm hiện tại theo đúng thứ tự liên tiếp. Ví dụ ART nhận party, từ chối train. Chấp nhận dạng chia chỉ khi có trong danh sách. Không tự bỏ dấu câu. Mỗi từ chỉ dùng một lần trên toàn phòng mỗi ván. Sai được gõ lại, đồng hồ vẫn chạy.
-- Thưởng riêng bằng cách tích lũy 5 chữ cái đầu khác nhau từ các đáp án đúng của từng người. Đủ 5 thì thêm 1 mạng nếu chưa chạm trần và xóa tiến độ. Hiển thị rõ cho người chơi.
 - submit(matchId, turnId, word) lấy người chơi từ phiên kết nối. Kiểm tra ván, lượt, người đang chơi và thời điểm nhận trước khi chấm. Nếu now >= deadline thì xử lý hết giờ đúng một lần. Mỗi chuyển lượt tăng turnId, bỏ qua timer cũ và gói lặp. Mất kết nối vẫn chạy giờ, kết nối lại nhận snapshot. Đặt giới hạn tần suất và độ dài gói.
 - Ghi nhận lý do từ chối riêng cho sai định dạng, thiếu cụm, trùng, ngoài từ điển và lượt cũ. Không gửi danh sách gợi ý trong ván.
 
@@ -53,6 +52,6 @@ Không có âm tính giả khi thử toàn bộ từ đã thêm. Mẫu âm tổn
 ## Các mốc kiểm thử
 
 1. Build từ điển, kiểm tra checksum, tính nhất quán chuẩn hóa, cụm lặp trong banana, từ có dấu nối và từ bị loại.
-2. Viết engine với đồng hồ giả và nguồn ngẫu nhiên có seed. Test đúng sát hạn, đúng tại hạn, trùng khác hoa thường, thưởng khi đầy mạng, loại người cuối trước khi xác định thắng.
+2. Viết engine với đồng hồ giả và nguồn ngẫu nhiên có seed. Test đúng sát hạn, đúng tại hạn, trùng khác hoa thường, loại người cuối trước khi xác định thắng.
 3. Làm màn hình chơi chung thiết bị, thử bàn phím điện thoại, đo thời gian tải và RAM.
 4. Thêm phòng WebSocket, thử hai tab gửi cùng lúc, timer trễ, gửi lại gói sau reconnect và client dùng từ điển cũ.
