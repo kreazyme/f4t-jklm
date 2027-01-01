@@ -889,3 +889,234 @@ iframe {
     #000 100%
   );
 }
+
+/* Fit the app to the iframe. Only the roster scrolls when more people join. */
+:root {
+  --header-size: 68px;
+}
+@media (max-width: 580px), (max-height: 620px) {
+  :root {
+    --header-size: 59px;
+  }
+}
+header {
+  height: var(--header-size);
+}
+.member iframe,
+.rank iframe {
+  height: 21px;
+  min-width: 0;
+}
+.lobby,
+.game {
+  min-height: calc(100dvh - var(--header-size));
+  justify-content: center;
+}
+.lobby {
+  --top: 92px;
+  padding: var(--top) 14px 22px;
+}
+.lobby .roomCard {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--header-size) - var(--top) - 22px);
+  min-height: 0;
+}
+.lobbyControls {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.lobbyControls > :not(.roster) {
+  flex: none;
+}
+.lobbyControls .roster {
+  min-height: 64px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.lobby .facts {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+@media (max-height: 700px) and (max-width: 759px) {
+  .lobby {
+    --top: 60px;
+    padding-bottom: 14px;
+  }
+  .lobby .roomCard {
+    padding-block: 37px 13px;
+  }
+  .lobby .mascot {
+    width: 106px;
+  }
+  .lobby h1 {
+    font-size: 28px;
+  }
+  .lobby .facts {
+    margin: 6px 0 11px;
+  }
+  .lobby .roster {
+    margin-top: 6px;
+  }
+  .member {
+    padding-block: 6px;
+  }
+  .lobby .primary {
+    height: 42px;
+    margin-top: 9px;
+  }
+  .lobby p {
+    margin-top: 9px;
+  }
+}
+@media (min-width: 760px) {
+  .lobby {
+    --top: 18px;
+  }
+  .lobby .roomCard {
+    display: grid;
+    width: min(92vw, 990px);
+    grid-template-columns: 42% minmax(0, 1fr);
+    padding: 0;
+    overflow: hidden;
+    text-align: center;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .lobbyIntro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(circle at 50% 36%, #8852ed47, transparent 65%), #332455;
+    border-right: 1px solid #ffffff18;
+    padding: clamp(16px, 4vh, 44px) 12px;
+  }
+  .mascot {
+    position: static;
+    transform: none;
+    width: min(75%, 29dvh, 236px);
+    margin-bottom: 14px;
+  }
+  .lobby .facts {
+    margin: 14px 0 0;
+    gap: clamp(10px, 1.2vw, 20px);
+    font-size: clamp(12px, 1.16vw, 15px);
+  }
+  .lobbyControls {
+    align-self: center;
+    max-height: 100%;
+    padding: clamp(16px, 4vh, 38px) clamp(20px, 3vw, 40px);
+  }
+  .lobby .roster {
+    max-height: 50dvh;
+  }
+  .lobby .roster:first-child {
+    margin-top: 0;
+  }
+  .lobby .member {
+    padding-block: clamp(6px, 1.8vh, 16px);
+  }
+  .game article {
+    display: grid;
+    width: min(95vw, 1150px);
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    column-gap: clamp(24px, 5vw, 84px);
+    grid-template-rows: 1fr auto auto auto auto 1fr;
+    align-items: center;
+  }
+  .game .arena {
+    grid-column: 1;
+    grid-row: 1/-1;
+    width: min(100%, max(260px, calc(100dvh - var(--header-size) - 62px)));
+    margin: 0 auto;
+  }
+  .game .status {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: clamp(23px, 2.4vw, 32px);
+    margin-bottom: clamp(15px, 4vh, 36px);
+  }
+  .game .hint {
+    grid-column: 2;
+    grid-row: 3;
+    font-size: clamp(18px, 1.65vw, 24px);
+  }
+  .game .word-entry {
+    grid-column: 2;
+    grid-row: 4;
+  }
+  .game .note {
+    grid-column: 2;
+    grid-row: 5;
+  }
+  .game .history {
+    grid-column: 2;
+    grid-row: 6;
+    align-self: start;
+    width: 100%;
+    margin-top: 8px;
+    padding-top: 16px;
+  }
+  .game .active-name {
+    width: min(10vw, 110px);
+  }
+  .game .status:has(.active-name) {
+    font-size: 19px;
+    gap: 8px;
+  }
+}
+@media (max-height: 440px) {
+  .lobby {
+    --top: 8px;
+    padding-bottom: 8px;
+  }
+  .lobby .mascot {
+    display: none;
+  }
+  .lobby .roomCard {
+    padding-block: 0;
+    max-height: none;
+  }
+  .lobbyControls {
+    padding-block: 8px;
+  }
+  .lobby .roster {
+    max-height: max(60px, calc(100dvh - 250px));
+    margin-top: 3px;
+  }
+  .lobby p {
+    margin: 4px 0;
+    font-size: 12px;
+  }
+  .lobby .primary {
+    height: 38px;
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 759px) and (max-height: 620px) {
+  .game {
+    padding-block: 6px;
+  }
+  .game .arena:not(.dense):has(.person:nth-of-type(4)) {
+    margin-block: 8px 10px;
+  }
+  .game .history {
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+}
+@media (max-width: 759px) and (max-height: 555px) {
+  .game .arena {
+    width: min(100%, clamp(230px, calc(100dvh - 268px), 286px));
+  }
+  .game .person strong {
+    margin-top: 3px;
+  }
+  .game .hint {
+    margin-bottom: 6px;
+  }
+}

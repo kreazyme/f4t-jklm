@@ -117,7 +117,15 @@ function useCountdown(v: View) {
     heat: active ? Math.min(1, (seconds - left) / (seconds - 1)) : 0,
   };
 }
-function Name({ id, v }: { id: string; v: View }) {
+function Name({
+  id,
+  v,
+  centered = false,
+}: {
+  id: string;
+  v: View;
+  centered?: boolean;
+}) {
   if (v.local) return <>Player {id}</>;
   if (v.me === id) return <>You</>;
   if (!v.members.includes(id))
@@ -129,8 +137,21 @@ function Name({ id, v }: { id: string; v: View }) {
       title="Participant"
       sandbox="allow-scripts allow-same-origin"
       src={
-        "https://www.free4talk.com/external-app-client.html?type=name&textAlign=center&fontSize=13px&fontWeight=bold&color=%23ffffff&id=" +
-        encodeURIComponent(id)
+        "https://www.free4talk.com/external-app-client.html?" +
+        new URLSearchParams({
+          type: "name",
+          textAlign: centered ? "center" : "left",
+          fontFamily: "Arial, sans-serif",
+          fontWeight: "bold",
+          fontSize: centered ? "13px" : "15px",
+          lineHeight: centered ? "17px" : "21px",
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          width: "100%",
+          color: "#ffffff",
+          id,
+        }).toString()
       }
     />
   );
@@ -169,62 +190,66 @@ function Lobby({
     );
   }
   return (
-    <main className="prelude">
+    <main className="prelude lobby">
       <section className="roomCard">
-        <img className="mascot" src="./fuse.svg" alt="" />
-        <h1>Game lobby</h1>
-        <div className="facts">
-          <span>
-            <Users size={16} />
-            {count} players
-          </span>
-          <span>
-            <Eye size={16} />
-            {members.length - count} watching
-          </span>
-          <span>
-            <Timer size={16} />
-            {s.seconds}s
-          </span>
+        <div className="lobbyIntro">
+          <img className="mascot" src="./fuse.svg" alt="" />
+          <h1>Game lobby</h1>
+          <div className="facts">
+            <span>
+              <Users size={16} />
+              {count} {count === 1 ? "player" : "players"}
+            </span>
+            <span>
+              <Eye size={16} />
+              {members.length - count} watching
+            </span>
+            <span>
+              <Timer size={16} />
+              {s.seconds}s
+            </span>
+          </div>
         </div>
-        {!local && roles(me)}
-        <div className="roster">
-          {members.map((id, i) => (
-            <div key={id} className="member">
-              <Avatar i={i} />
-              <strong>
-                <Name id={id} v={v} />
-              </strong>
-              {!local && id === host && (
-                <Crown aria-label="Host" color="#ffcf55" size={18} />
-              )}
-              {local ? (
-                roles(id)
-              ) : (
-                <span className={isPlaying(id) ? "playingTag" : "watchTag"}>
-                  {isPlaying(id) ? "Player" : "Viewer"}
-                </span>
-              )}
-            </div>
-          ))}
+        <div className="lobbyControls">
+          {!local && roles(me)}
+          <div className="roster">
+            {members.map((id, i) => (
+              <div key={id} className="member">
+                <Avatar i={i} />
+                <strong>
+                  <Name id={id} v={v} />
+                </strong>
+                {!local && id === host && (
+                  <Crown aria-label="Host" color="#ffcf55" size={18} />
+                )}
+                {local ? (
+                  roles(id)
+                ) : (
+                  <span className={isPlaying(id) ? "playingTag" : "watchTag"}>
+                    {isPlaying(id) ? "Player" : "Viewer"}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+          <p role="status">
+            {count < 2
+              ? "At least 2 players are needed to start."
+              : host === me
+                ? "The timer starts as soon as you press Start."
+                : "Waiting for the host to start…"}
+          </p>
+          {host === me && (
+            <button
+              className="again primary"
+              disabled={count < 2}
+              onClick={() => act("!start")}
+            >
+              <Play fill="currentColor" size={19} />
+              Start
+            </button>
+          )}
         </div>
-        <p role="status">
-          {count < 2
-            ? "At least 2 players are needed to start."
-            : host === me
-              ? "The timer starts as soon as you press Start."
-              : "Waiting for the host to start…"}
-        </p>
-        {host === me && (
-          <button
-            className="again primary"
-            disabled={count < 2}
-            onClick={() => act("!start")}
-          >
-            <Play fill="currentColor" size={19} />
-            Start
-          </button>
-        )}
       </section>
     </main>
   );
@@ -339,7 +364,7 @@ function Board({
     } else act(text.trim().toLowerCase());
   }
   const watching = !local && !s.players.some((a) => a.id === me && a.hp);
-  const name = (i: number) => <Name id={s.players[i].id} v={v} />;
+  const name = (i: number) => <Name id={s.players[i].id} v={v} centered />;
   useEffect(() => {
     set("");
     warn("");
@@ -361,7 +386,7 @@ function Board({
   )
     return <Results v={v} reset={() => act("!reset")} />;
   return (
-    <main>
+    <main className="game">
       <article>
         <div className="status">
           <b>
@@ -528,28 +553,28 @@ function Board({
             </div>
           </>
         )}
+        <section className="history">
+          <h2>
+            <History size={16} />
+            Word log <small>{s.log.length}</small>
+          </h2>
+          <div className="entries">
+            {s.log.length ? (
+              s.log
+                .slice()
+                .reverse()
+                .map((a) => (
+                  <div className="row" key={a.w}>
+                    <i style={{ background: colors[a.i % 4] }} />
+                    {a.w}
+                  </div>
+                ))
+            ) : (
+              <span>No words yet</span>
+            )}
+          </div>
+        </section>
       </article>
-      <section className="history">
-        <h2>
-          <History size={16} />
-          Word log <small>{s.log.length}</small>
-        </h2>
-        <div className="entries">
-          {s.log.length ? (
-            s.log
-              .slice()
-              .reverse()
-              .map((a) => (
-                <div className="row" key={a.w}>
-                  <i style={{ background: colors[a.i % 4] }} />
-                  {a.w}
-                </div>
-              ))
-          ) : (
-            <span>No words yet</span>
-          )}
-        </div>
-      </section>
     </main>
   );
 }
