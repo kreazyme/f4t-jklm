@@ -23,7 +23,7 @@ h2,
 .person,
 .status,
 .clock,
-form,
+.word-entry,
 button,
 .row {
   display: flex;
@@ -141,14 +141,14 @@ button:disabled {
   font-size: 23px;
   margin-bottom: 12px;
 }
-form {
+.word-entry {
   padding: 7px 8px 7px 21px;
   border: 2px solid #736099;
   background: #19142f;
   border-radius: 21px;
   gap: 6px;
 }
-form:focus-within {
+.word-entry:focus-within {
   border-color: #ad89ff;
   box-shadow: 0 0 0 5px #9262ff25;
 }
@@ -164,7 +164,7 @@ input {
 input::placeholder {
   color: #9488b6;
 }
-form button,
+.word-entry button,
 .again {
   background: #ffce54;
   color: #352044;
@@ -249,10 +249,10 @@ h1 {
   .hint {
     margin-bottom: 11px;
   }
-  form {
+  .word-entry {
     padding: 5px 6px 5px 12px;
   }
-  form button {
+  .word-entry button {
     height: 39px;
   }
   .note {
@@ -543,7 +543,7 @@ iframe {
   height: 130%;
   max-width: 130%;
 }
-form:has([aria-invalid="true"]) {
+.word-entry:has([aria-invalid="true"]) {
   border-color: #ff779c;
   box-shadow: 0 0 0 4px #ff669828;
 }

@@ -44,6 +44,8 @@ try {
     window.add = (id) => {
       const el = document.createElement("iframe");
       el.id = id;
+      // Free4Talk-style embedding without native form submission.
+      el.setAttribute("sandbox", "allow-scripts allow-same-origin");
       el.width = "390";
       el.height = "650";
       el.src = origin + "/";
@@ -111,6 +113,9 @@ try {
   await frame("b").getByRole("button", { name: "Player", exact: true }).click();
   await frame("a").getByText("3 players").waitFor();
   await frame("a").getByRole("button", { name: "Start" }).click();
+  await submit("a", "test");
+  await frame("a").getByText("Include AR in your word").waitFor();
+  assert.equal(await frame("a").locator("input").inputValue(), "");
   await submit("a", "party");
   await ready("b");
   await page.evaluate(() => window.mode("a", "MINIMIZED"));
@@ -121,13 +126,26 @@ try {
   await submit("b", answer);
   await ready("c");
   await frame("a").getByText(answer, { exact: true }).waitFor();
+  const thirdPrompt = await frame("c").locator(".bomb span").innerText();
+  const third = words.find(
+    (w) =>
+      w.length < 7 &&
+      w !== "party" &&
+      w !== answer &&
+      w.includes(thirdPrompt.toLowerCase()),
+  );
+  await frame("c").locator("input").fill(third);
+  await frame("c").getByRole("button", { name: "Submit word" }).click();
+  await ready("a");
+  await frame("b").getByText(third, { exact: true }).waitFor();
+  assert.equal(await frame("a").locator(".entries .row").count(), 3);
   await page.evaluate(() => window.mode("a", "NORMAL"));
   await add("d");
   await frame("d").getByText(answer, { exact: true }).waitFor();
   assert(await frame("d").locator("input").isDisabled());
   await drop("a");
   await frame("b").getByText("Out", { exact: true }).waitFor();
-  await ready("c");
+  await ready("b");
   await add("a");
   await frame("a").getByText(answer, { exact: true }).waitFor();
   assert(await frame("a").locator("input").isDisabled());

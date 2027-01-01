@@ -316,6 +316,28 @@ function Board({
     over = s.phase === "over",
     mine = local || p.id === me;
 
+  // Embedded apps can run without sandbox allow-forms. Send through the
+  // game protocol directly for both keyboard and pointer input.
+  const entry = useRef<HTMLDivElement>(null);
+  function submitWord() {
+    if (!mine || over) return;
+    unlockSound();
+    const msg = check(s, text, words);
+    warn(msg);
+    if (msg) {
+      sound("wrong");
+      set("");
+      field.current?.focus();
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        entry.current?.animate(
+          [0, -8, 7, -5, 4, -2, 0].map((x) => ({
+            transform: "translateX(" + x + "px)",
+          })),
+          { duration: 310 },
+        );
+      }
+    } else act(text.trim().toLowerCase());
+  }
   const watching = !local && !s.players.some((a) => a.id === me && a.hp);
   const name = (i: number) => <Name id={s.players[i].id} v={v} />;
   useEffect(() => {
@@ -459,32 +481,25 @@ function Board({
                 "Waiting for a word…"
               )}
             </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                unlockSound();
-                const msg = check(s, text, words);
-                warn(msg);
-                if (msg) {
-                  sound("wrong");
-                  set("");
-                  field.current?.focus();
-                  if (
-                    !window.matchMedia("(prefers-reduced-motion: reduce)")
-                      .matches
-                  ) {
-                    e.currentTarget.animate(
-                      [0, -8, 7, -5, 4, -2, 0].map((x) => ({
-                        transform: "translateX(" + x + "px)",
-                      })),
-                      { duration: 310 },
-                    );
-                  }
-                } else act(text.trim().toLowerCase());
-              }}
+            <div
+              ref={entry}
+              className="word-entry"
+              role="group"
+              aria-label="Answer"
             >
               <input
                 ref={field}
+                enterKeyHint="send"
+                onKeyDown={(event) => {
+                  if (
+                    event.key !== "Enter" ||
+                    event.nativeEvent.isComposing ||
+                    event.nativeEvent.keyCode === 229
+                  )
+                    return;
+                  event.preventDefault();
+                  if (!event.repeat) submitWord();
+                }}
                 aria-invalid={!!error}
                 value={text}
                 maxLength={32}
@@ -499,10 +514,15 @@ function Board({
                 autoComplete="off"
                 autoCapitalize="off"
               />
-              <button aria-label="Submit word" disabled={!mine}>
+              <button
+                type="button"
+                onClick={submitWord}
+                aria-label="Submit word"
+                disabled={!mine}
+              >
                 <ArrowRight strokeWidth={3} />
               </button>
-            </form>
+            </div>
             <div className={"note " + (error ? "error" : "")} role="status">
               {error || (s.miss ? "Time’s up! One life lost." : "")}
             </div>
