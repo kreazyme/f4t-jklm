@@ -99,13 +99,28 @@ try {
     if (id === "a") {
       assert.equal(await frame(id).locator("title").textContent(), "JKLM");
       assert.equal(await frame(id).locator(".brand").innerText(), "JKLM");
-      await frame(id).locator(".mascot").evaluate(async (img) => img.decode());
+      await frame(id)
+        .locator(".mascot")
+        .evaluate(async (img) => img.decode());
       assert(
         await frame(id).getByRole("button", { name: "Start" }).isDisabled(),
       );
       assert.equal(await frame(id).locator(".member").count(), 1);
     }
   }
+  await frame("a").getByLabel("How to play").click();
+  const credits = frame("a").getByRole("region", { name: "Credits" });
+  await credits.getByText("Trần Đức Thông").waitFor();
+  assert.deepEqual(
+    await credits
+      .getByRole("link")
+      .evaluateAll((links) => links.map((link) => link.href)),
+    [
+      "https://github.com/kreazyme/f4t-jklm",
+      "https://github.com/lorenbrichter/Words/blob/f4976d6a6d34beb431dec8d4b443a138f4dc8bee/Words/en.txt",
+    ],
+  );
+  await frame("a").getByText("Got it").click();
   await frame("a").getByLabel("Game settings").click();
   await frame("a").getByRole("button", { name: "30s" }).click();
   await frame("a").getByRole("button", { name: "5 lives" }).click();

@@ -200,6 +200,33 @@ p {
   margin: 0;
   padding: 26px;
 }
+.credits {
+  border-top: 1px solid #ffffff24;
+  padding-top: 14px;
+  color: #c5b7e6;
+  font-size: 14px;
+}
+.credits h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  color: #ffcf55;
+}
+.credits strong {
+  color: #fcf8ff;
+}
+.credits a {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  gap: 6px;
+  min-height: 34px;
+  text-underline-offset: 3px;
+  color: #75e6d7;
+}
+.credits a:hover,
+.credits a:focus-visible {
+  color: #ffcf55;
+}
 .overlay button:first-child {
   float: right;
 }

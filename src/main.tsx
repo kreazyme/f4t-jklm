@@ -3,6 +3,7 @@ import { unlockSound, closeSound, setVolume, muteSound, sound } from "./sound";
 import { Explosion } from "./Explosion";
 import { createRoot } from "react-dom/client";
 import {
+  ExternalLink,
   Volume2,
   VolumeX,
   CircleHelp,
@@ -942,6 +943,28 @@ function App() {
               {v?.world.lives === 1 ? "life" : "lives"}. At 300 turns the game
               ends in a draw.
             </p>
+            <div className="credits" role="region" aria-label="Credits">
+              <h2>Credits</h2>
+              <div>
+                Developed by <strong>Trần Đức Thông</strong>
+              </div>
+              <a
+                href="https://github.com/kreazyme/f4t-jklm"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub · kreazyme/f4t-jklm{" "}
+                <ExternalLink size={14} aria-hidden="true" />
+              </a>
+              <a
+                href="https://github.com/lorenbrichter/Words/blob/f4976d6a6d34beb431dec8d4b443a138f4dc8bee/Words/en.txt"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Letterpress dictionary · CC0{" "}
+                <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            </div>
             <button className="again" onClick={() => toggle(false)}>
               Got it
             </button>
