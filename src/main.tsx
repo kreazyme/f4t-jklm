@@ -20,7 +20,9 @@ import "@fontsource/fredoka/latin-700.css";
 import "@fontsource/nunito/latin-800.css";
 import "./style.css";
 import { play, type View } from "./room";
-import { check, durations } from "./game";
+import { Fireworks } from "./Fireworks";
+import { Play, Eye, Crown, Trophy, Users } from "lucide-react";
+import { check, durations, standings } from "./game";
 const colors = ["#aa8aff", "#61dfcc", "#ffac70", "#fb80ae"];
 let quiet = false,
   hidden = false;
@@ -115,6 +117,168 @@ function useCountdown(v: View) {
     heat: active ? Math.min(1, (seconds - left) / (seconds - 1)) : 0,
   };
 }
+function Name({ id, v }: { id: string; v: View }) {
+  if (v.local) return <>Player {id}</>;
+  if (v.me === id) return <>You</>;
+  if (!v.members.includes(id))
+    return (
+      <>Player {v.world.players.findIndex((p) => p.id === id) + 1} · Left</>
+    );
+  return (
+    <iframe
+      title="Participant"
+      sandbox="allow-scripts allow-same-origin"
+      src={
+        "https://www.free4talk.com/external-app-client.html?type=name&textAlign=center&fontSize=13px&fontWeight=bold&color=%23ffffff&id=" +
+        encodeURIComponent(id)
+      }
+    />
+  );
+}
+function Lobby({
+  v,
+  act,
+}: {
+  v: View;
+  act: (command: string, seat?: string) => void;
+}) {
+  const { host, me, local, world: s, members } = v;
+  const count = s.players.length;
+  const isPlaying = (id: string) => s.players.some((p) => p.id === id);
+  function roles(id: string) {
+    const player = isPlaying(id);
+    return (
+      <div
+        className="roles"
+        role="group"
+        aria-label={local ? "Player " + id + " role" : "Your role"}
+      >
+        <button
+          aria-pressed={player}
+          disabled={!player && count >= 16}
+          onClick={() => act("!player", id)}
+        >
+          <Users size={15} />
+          Player
+        </button>
+        <button aria-pressed={!player} onClick={() => act("!viewer", id)}>
+          <Eye size={15} />
+          Viewer
+        </button>
+      </div>
+    );
+  }
+  return (
+    <main className="prelude">
+      <section className="roomCard">
+        <img className="mascot" src="./fuse.svg" alt="" />
+        <h1>Game lobby</h1>
+        <div className="facts">
+          <span>
+            <Users size={16} />
+            {count} players
+          </span>
+          <span>
+            <Eye size={16} />
+            {members.length - count} watching
+          </span>
+          <span>
+            <Timer size={16} />
+            {s.seconds}s
+          </span>
+        </div>
+        {!local && roles(me)}
+        <div className="roster">
+          {members.map((id, i) => (
+            <div key={id} className="member">
+              <Avatar i={i} />
+              <strong>
+                <Name id={id} v={v} />
+              </strong>
+              {!local && id === host && (
+                <Crown aria-label="Host" color="#ffcf55" size={18} />
+              )}
+              {local ? (
+                roles(id)
+              ) : (
+                <span className={isPlaying(id) ? "playingTag" : "watchTag"}>
+                  {isPlaying(id) ? "Player" : "Viewer"}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+        <p role="status">
+          {count < 2
+            ? "At least 2 players are needed to start."
+            : host === me
+              ? "The timer starts as soon as you press Start."
+              : "Waiting for the host to start…"}
+        </p>
+        {host === me && (
+          <button
+            className="again primary"
+            disabled={count < 2}
+            onClick={() => act("!start")}
+          >
+            <Play fill="currentColor" size={19} />
+            Start
+          </button>
+        )}
+      </section>
+    </main>
+  );
+}
+function Results({ v, reset }: { v: View; reset: () => void }) {
+  const ranks = standings(v.world);
+  const winner = v.world.turn < 300 && ranks[0].hp ? ranks[0] : null;
+  return (
+    <main className="prelude">
+      {winner && !hidden && <Fireworks />}
+      <section className="roomCard results">
+        <Trophy className="cup" size={76} fill="#ffce54" />
+        <h1>
+          {winner
+            ? v.local
+              ? "Player " + winner.id + " wins!"
+              : winner.id === v.me
+                ? "You win!"
+                : "Player " + (winner.i + 1) + " wins!"
+            : "Draw"}
+        </h1>
+        <h2>Leaderboard</h2>
+        <div className="rank">
+          <span>#</span>
+          <span>Player</span>
+          <span>Words</span>
+          <span>Lives</span>
+        </div>
+        {ranks.map((p, i) => (
+          <div
+            className={"rank score" + (p === winner ? " champion" : "")}
+            key={p.id}
+          >
+            <span>{i + 1}</span>
+            <strong>
+              <Avatar i={p.i} />
+              <Name id={p.id} v={v} />
+            </strong>
+            <span>{p.words}</span>
+            <span>{p.hp}</span>
+          </div>
+        ))}
+        {v.host === v.me ? (
+          <button className="again primary" onClick={reset}>
+            <RotateCcw size={18} />
+            Back to lobby
+          </button>
+        ) : (
+          <p>Waiting for the host to reopen the lobby…</p>
+        )}
+      </section>
+    </main>
+  );
+}
 function Board({
   v,
   words,
@@ -150,31 +314,16 @@ function Board({
   const field = useRef<HTMLInputElement>(null);
   const p = s.players[s.index],
     over = s.phase === "over",
-    ready = s.phase === "ready",
-    mine = local || p.id === me,
-    waiting = s.players.length < 2;
+    mine = local || p.id === me;
+
   const watching = !local && !s.players.some((a) => a.id === me && a.hp);
-  const name = (i: number) =>
-    local ? (
-      "Player " + (i + 1)
-    ) : s.players[i].id === me ? (
-      "You"
-    ) : (
-      <iframe
-        title={"Player " + (i + 1)}
-        sandbox="allow-scripts allow-same-origin"
-        src={
-          "https://www.free4talk.com/external-app-client.html?type=name&textAlign=center&fontSize=12px&fontWeight=bold&color=%23ffffff&id=" +
-          encodeURIComponent(s.players[i].id)
-        }
-      />
-    );
+  const name = (i: number) => <Name id={s.players[i].id} v={v} />;
   useEffect(() => {
     set("");
     warn("");
 
-    if (mine && !over && !waiting) field.current?.focus();
-  }, [v.round, s.turn, mine, waiting, over]);
+    if (mine && !over) field.current?.focus();
+  }, [v.round, s.turn, mine, over]);
   const count = s.players.length;
   const startAngle = count === 2 ? 180 : count === 4 ? 225 : -90;
   const target = startAngle + (360 * s.index) / count;
@@ -183,6 +332,12 @@ function Board({
   useEffect(() => {
     rotate((old) => target + 360 * Math.ceil((old - target) / 360));
   }, [target]);
+  if (
+    over &&
+    !blast &&
+    !(s.miss && !hidden && previous.current.turn !== s.turn)
+  )
+    return <Results v={v} reset={() => act("!reset")} />;
   return (
     <main>
       <article>
@@ -190,13 +345,11 @@ function Board({
           <b>
             {over
               ? "Game over"
-              : waiting
-                ? "Waiting for players"
-                : local
-                  ? "Player " + (s.index + 1) + "’s turn"
-                  : mine
-                    ? "Your turn"
-                    : "Player " + (s.index + 1) + "’s turn"}
+              : local
+                ? "Player " + p.id + "’s turn"
+                : mine
+                  ? "Your turn"
+                  : "Player " + (s.index + 1) + "’s turn"}
           </b>
           {count > 8 && !mine && (
             <div className="active-name">{name(s.index)}</div>
@@ -273,7 +426,7 @@ function Board({
               />
               <span>{over ? "★" : s.prompt}</span>
             </div>
-            {!waiting && !over && (
+            {!over && (
               <div
                 className="pointer"
                 aria-hidden="true"
@@ -293,30 +446,10 @@ function Board({
             {blast && <Explosion />}
           </div>
         </section>
-        {over ? (
-          <>
-            <h1>
-              {s.turn >= 300 || !s.players.some((a) => a.hp) ? (
-                "Draw"
-              ) : (
-                <>Player {s.index + 1} wins!</>
-              )}
-            </h1>
-            {host === me ? (
-              <button className="again" onClick={() => act("!reset")}>
-                <RotateCcw />
-                Play again
-              </button>
-            ) : (
-              <p>Waiting for the host</p>
-            )}
-          </>
-        ) : (
+        {!over && (
           <>
             <div className="hint">
-              {waiting ? (
-                "Invite a friend in Free4Talk"
-              ) : mine ? (
+              {mine ? (
                 <>
                   Type a word containing <em>{s.prompt}</em>
                 </>
@@ -355,7 +488,7 @@ function Board({
                 aria-invalid={!!error}
                 value={text}
                 maxLength={32}
-                disabled={!mine || waiting}
+                disabled={!mine}
                 onChange={(e) => {
                   set(e.target.value);
                   warn("");
@@ -366,17 +499,12 @@ function Board({
                 autoComplete="off"
                 autoCapitalize="off"
               />
-              <button aria-label="Submit word" disabled={!mine || waiting}>
+              <button aria-label="Submit word" disabled={!mine}>
                 <ArrowRight strokeWidth={3} />
               </button>
             </form>
             <div className={"note " + (error ? "error" : "")} role="status">
-              {error ||
-                (ready && !waiting
-                  ? "First word starts the timer"
-                  : s.miss
-                    ? "Time’s up! One life lost."
-                    : "")}
+              {error || (s.miss ? "Time’s up! One life lost." : "")}
             </div>
           </>
         )}
@@ -489,7 +617,14 @@ function App() {
         </div>
       </header>
       {v ? (
-        <Board v={v} words={dict.current} act={(w) => game.current?.act(w)} />
+        v.world.phase === "ready" ? (
+          <Lobby
+            v={v}
+            act={(command, seat) => game.current?.act(command, seat)}
+          />
+        ) : (
+          <Board v={v} words={dict.current} act={(w) => game.current?.act(w)} />
+        )
       ) : (
         <p className="loading">
           {fail ? "Could not load game. Refresh to retry." : "Connecting…"}
@@ -512,9 +647,7 @@ function App() {
                 <button
                   key={n}
                   aria-pressed={v.world.seconds === n}
-                  onClick={() =>
-                    game.current?.configure(n, v.world.players.length)
-                  }
+                  onClick={() => game.current?.configure(n, v.members.length)}
                 >
                   {n}s
                 </button>
@@ -527,7 +660,7 @@ function App() {
                   {[2, 3, 4].map((n) => (
                     <button
                       key={n}
-                      aria-pressed={v.world.players.length === n}
+                      aria-pressed={v.members.length === n}
                       onClick={() =>
                         game.current?.configure(v.world.seconds, n)
                       }
@@ -565,9 +698,9 @@ function App() {
               . Short English words like <em>in</em> count for IN. No repeats.
             </p>
             <p>
-              The first valid word starts play. Each following turn lasts{" "}
-              {v?.world.seconds ?? 15} seconds. Miss and lose a life. The last
-              player standing wins.
+              Choose Player to compete or Viewer to watch. The host starts the
+              timer. Each turn lasts {v?.world.seconds ?? 15} seconds. Miss and
+              lose a life. The last player standing wins.
             </p>
             <p>
               Each player starts with 3 lives. At 300 turns the game ends in a

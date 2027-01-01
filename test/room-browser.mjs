@@ -89,13 +89,18 @@ try {
   }
   for (const id of "abc") {
     await add(id);
-    await frame(id).locator("input").waitFor();
+    await frame(id).getByText("Game lobby").waitFor();
   }
   await frame("a").getByLabel("Game settings").click();
   await frame("a").getByRole("button", { name: "30s" }).click();
   await frame("a").getByText("Done").click();
   await frame("b").getByText("30s").waitFor();
   assert.equal(await frame("b").getByLabel("Game settings").count(), 0);
+  await frame("b").getByRole("button", { name: "Viewer" }).click();
+  await frame("a").getByText("1 watching").waitFor();
+  await frame("b").getByRole("button", { name: "Player", exact: true }).click();
+  await frame("a").getByText("3 players").waitFor();
+  await frame("a").getByRole("button", { name: "Start" }).click();
   await submit("a", "party");
   await ready("b");
   await page.evaluate(() => window.mode("a", "MINIMIZED"));
@@ -117,12 +122,18 @@ try {
   await frame("a").getByText(answer, { exact: true }).waitFor();
   assert(await frame("a").locator("input").isDisabled());
   await drop("c");
-  await frame("b").getByText("Play again").waitFor();
-  await frame("b").getByText("Play again").click();
-  await ready("b");
-  await frame("d").getByText("No words yet").waitFor();
+  await frame("b").getByText("You win!").waitFor();
+  await frame("d").getByText("Leaderboard").waitFor();
+  assert.equal(await frame("d").locator(".score").count(), 3);
+  assert.equal(await frame("b").locator(".fireworks").count(), 1);
+  await frame("b").locator("body").screenshot({ path: "/tmp/winner.png" });
+  await frame("b").getByText("Back to lobby").click();
+  await frame("d").getByText("Game lobby").waitFor();
   await frame("d").getByText("30s").waitFor();
   await page.evaluate(() => window.populate());
+  await frame("b").getByText("16 players").waitFor();
+  await frame("b").getByRole("button", { name: "Start" }).click();
+  await ready("b");
   await frame("b").locator(".person").nth(15).waitFor();
   const seats = await frame("b")
     .locator(".face")

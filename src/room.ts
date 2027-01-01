@@ -2,6 +2,7 @@ import { advance, init, check, valid, durations, type World } from "./game";
 import { connect } from "./session.mjs";
 export type View = {
   world: World;
+  members: string[];
   me: string;
   host: string;
   end: number;
@@ -47,7 +48,15 @@ export function play(
   function show() {
     render(
       s && host
-        ? { world: structuredClone(s), host, me: me(), local, end, round }
+        ? {
+            world: structuredClone(s),
+            members: ids(),
+            host,
+            me: me(),
+            local,
+            end,
+            round,
+          }
         : null,
     );
   }
@@ -68,9 +77,13 @@ export function play(
     if (!s || host !== me()) return;
     const list = ids();
     if (!list.length) return;
-    if (s.phase === "ready") s = init(list, s.seconds);
+    if (s.phase === "ready") s = init(list, s.seconds, s.viewers);
     else if (s.phase === "playing") {
-      for (const p of s.players) if (!list.includes(p.id)) p.hp = 0;
+      for (const p of s.players)
+        if (p.hp && !list.includes(p.id)) {
+          p.hp = 0;
+          p.outAt = s.turn;
+        }
       if (!s.players[s.index].hp) {
         next();
         s.miss = false;
@@ -116,10 +129,35 @@ export function play(
     )
       return;
     if (d.action === "!reset" && from === host && s.phase === "over") {
-      s = init(ids(), s.seconds);
+      s = init(ids(), s.seconds, s.viewers);
       round++;
       end = 0;
       seen.clear();
+      publish();
+      return;
+    }
+    if (s.phase === "ready") {
+      if (d.action === "!start" && from === host && s.players.length >= 2) {
+        s.phase = "playing";
+        end = now() + s.seconds * 1000;
+        round++;
+        seen.clear();
+      } else if (d.action === "!viewer" || d.action === "!player") {
+        const id = local ? d.seat : from;
+        if (!ids().includes(id)) return;
+        const active = s.players.map((p) => p.id);
+        if (d.action === "!player" && active.length >= 16) return;
+        if (active.includes(id) === (d.action === "!player")) return;
+        const playing = new Set(active);
+        if (d.action === "!player") playing.add(id);
+        else playing.delete(id);
+        s = init(
+          ids(),
+          s.seconds,
+          ids().filter((x) => !playing.has(x)),
+        );
+        seen.add(from + ":" + d.nonce);
+      } else return;
       publish();
       return;
     }
@@ -146,7 +184,9 @@ export function play(
     if (!ids().includes(from) || typeof d.t !== "string") return;
     const time = now(),
       rate = (rates.get(from) || []).filter((t) => time - t < 1000);
-    if (rate.length >= 12) return;
+    // Host snapshots aggregate simultaneous lobby actions from up to 16 seats.
+    const limit = from === host && d.t === "STATE" ? 60 : 12;
+    if (rate.length >= limit) return;
     rate.push(time);
     rates.set(from, rate);
     try {
@@ -314,10 +354,10 @@ export function play(
           role: "GUEST",
         }));
       }
-      s = init(ids(), seconds);
+      s = init(ids(), seconds, s.viewers);
       publish();
     },
-    act(action: string) {
+    act(action: string, seat?: string) {
       if (!s || !host) return;
       const d = {
         t: "ACT",
@@ -325,6 +365,7 @@ export function play(
         round,
         turn: s.turn,
         action,
+        seat,
         nonce: crypto.randomUUID(),
       };
       if (host === me()) apply(me(), d);

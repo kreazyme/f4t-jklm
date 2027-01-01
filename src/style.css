@@ -666,3 +666,226 @@ form:has([aria-invalid="true"]) {
     transform: translate(1px, -1px);
   }
 }
+
+.prelude {
+  padding: clamp(74px, 13vh, 132px) 14px 32px;
+}
+.roomCard {
+  position: relative;
+  text-align: center;
+  width: min(100%, 480px);
+  padding: 62px clamp(12px, 4vw, 28px) 24px;
+  border-radius: 28px;
+  background: linear-gradient(160deg, #382862, #211b3e 60%);
+  border: 1px solid #654b93;
+  box-shadow:
+    0 8px #100d22,
+    0 20px 70px #0a061c66;
+}
+.roomCard h1 {
+  font-size: clamp(30px, 6vw, 38px);
+  text-shadow: 0 4px #191033;
+}
+.mascot,
+.cup {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -58%);
+  width: 162px;
+  filter: drop-shadow(0 6px 0 #171127);
+}
+.facts,
+.facts span,
+.member,
+.roles,
+.rank strong {
+  display: flex;
+  align-items: center;
+}
+.facts {
+  justify-content: center;
+  gap: 18px;
+  color: #cec0ef;
+  font-size: 14px;
+  margin: 12px 0 22px;
+}
+.facts span {
+  gap: 5px;
+}
+.facts svg {
+  color: #bd9bff;
+}
+.roles {
+  background: #19142f;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 13px;
+  justify-content: center;
+}
+.roles button {
+  font: 800 14px Nunito;
+  flex: 1;
+  gap: 5px;
+  height: 36px;
+  width: auto;
+  border-radius: 10px;
+  box-shadow: none;
+  background: none;
+  color: #aca0c9;
+}
+.roles button[aria-pressed="true"] {
+  background: #7150c1;
+  color: white;
+  box-shadow: inset 0 1px #ffffff36;
+}
+.roles button:last-child[aria-pressed="true"] {
+  background: #453d65;
+}
+.roster {
+  margin-top: 14px;
+  max-height: 37dvh;
+  overflow: auto;
+}
+.member {
+  gap: 10px;
+  padding: 11px 3px;
+  border-bottom: 1px solid #ffffff13;
+}
+.member > svg {
+  flex-shrink: 0;
+}
+.member strong {
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+}
+.member .roles {
+  width: 49%;
+}
+.member .roles button {
+  font-size: 13px;
+  height: 30px;
+  padding: 0 4px;
+}
+.playingTag,
+.watchTag {
+  border-radius: 9px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.playingTag {
+  color: #6bf0cc;
+  background: #54f4d116;
+}
+.watchTag {
+  background: #ffffff0c;
+  color: #beb0df;
+}
+.roomCard p {
+  margin: 16px 0 0;
+}
+.primary {
+  width: 100%;
+  height: 50px;
+  margin-top: 14px;
+  gap: 9px;
+  font-size: 21px;
+}
+.cup {
+  color: #ffa432;
+  stroke-width: 1.8;
+  transform: translate(-50%, -50%);
+}
+.results h1 {
+  color: #ffda72;
+}
+.results h2 {
+  justify-content: center;
+  margin: 20px 0 12px;
+  font-size: 20px;
+}
+.rank {
+  display: grid;
+  grid-template-columns: 9% 1fr 18% 16%;
+  align-items: center;
+  font-size: 13px;
+  padding: 8px 4px;
+  color: #c5b5e8;
+}
+.rank strong {
+  min-width: 0;
+  text-align: left;
+  gap: 8px;
+}
+.rank svg {
+  width: 33px;
+  height: 33px;
+  flex: none;
+}
+.score {
+  border-top: 1px solid #ffffff13;
+  color: white;
+  font-size: 15px;
+}
+.champion {
+  background: #ffda581c;
+  border: 1px solid #ffce54a1;
+  color: #ffda58;
+  border-radius: 14px;
+}
+.fireworks {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (max-width: 430px) {
+  .member .roles button svg {
+    display: none;
+  }
+  .member .roles {
+    width: 53%;
+  }
+  .member > svg:first-child {
+    width: 32px;
+    height: 32px;
+  }
+  .member {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .facts {
+    gap: 11px;
+    font-size: 12px;
+  }
+  .prelude {
+    padding-top: 66px;
+  }
+  .mascot {
+    width: 128px;
+  }
+  .roomCard {
+    padding-top: 50px;
+  }
+  .roomCard p {
+    font-size: 13px;
+  }
+  .rank svg {
+    width: 23px;
+    height: 23px;
+  }
+}
+.fireworks {
+  z-index: 3;
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #0009 14%,
+    #0001 34%,
+    #0001 66%,
+    #0009 86%,
+    #000 100%
+  );
+}

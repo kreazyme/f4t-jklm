@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { init, advance, check, prompts } from "../src/game";
+import { init, advance, check, prompts, standings, valid } from "../src/game";
 import { play, type View } from "../src/room";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
@@ -91,6 +91,28 @@ test("Free4Talk handshake, wrong turn, stale state, replay, late join, migration
     add("b");
     add("c");
     await delay(1850);
+    sessions.get("b")!.act("!start");
+    sessions.get("a")!.act("party");
+    await delay(30);
+    assert.equal(world("a").phase, "ready");
+    sessions.get("c")!.act("!viewer");
+    sessions.get("b")!.act("!viewer");
+    await delay(40);
+    sessions.get("a")!.act("!start");
+    assert.equal(world("a").phase, "ready");
+    sessions.get("a")!.act("!viewer");
+    assert.equal(world("a").players.length, 0);
+    assert(valid(world("a"), words));
+    sessions.get("a")!.act("!player");
+    sessions.get("b")!.act("!player");
+    sessions.get("c")!.act("!player");
+    await delay(40);
+    sessions.get("a")!.act("!start");
+    await delay(40);
+    assert.equal(world("b").phase, "playing");
+    sessions.get("b")!.act("!viewer");
+    await delay(20);
+    assert.equal(world("a").players.length, 3);
     sessions.get("b")!.act("party");
     await delay(30);
     assert.equal(world("a").turn, 0);
@@ -144,4 +166,22 @@ test("five different initials do not award lives", () => {
     { id: "a", hp: 3 },
     { id: "b", hp: 3 },
   ]);
+});
+
+test("standings exclude viewers and rank by survival before word count", () => {
+  const s = init(["a", "b", "c", "d"], 10, ["d"]);
+  s.players[0].hp = 1;
+  s.players[1].hp = 1;
+  advance(s, "art");
+  advance(s);
+  advance(s, "tea");
+  advance(s);
+  assert.deepEqual(
+    standings(s).map((p) => [p.id, p.words]),
+    [
+      ["c", 1],
+      ["a", 1],
+      ["b", 0],
+    ],
+  );
 });

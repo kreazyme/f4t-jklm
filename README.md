@@ -21,10 +21,13 @@ Tài liệu Free4Talk gồm [quy định](https://github.com/daoquangphuong/app-
 
 ## Luật chơi
 
-- Mỗi người có 3 mạng. Đề mở đầu là **AR**, chưa tính giờ. Từ đúng đầu tiên bắt đầu ván. Mỗi lượt tiếp theo có 10, 15, 20 hoặc 30 giây, mặc định 15.
+- Trong phòng chờ, chọn **Player** để chơi hoặc **Viewer** để xem. Khi chơi chung máy, chọn vai trò cho từng vị trí. Trong Free4Talk, mỗi người chỉ đổi được vai trò của mình. Host có thể là Viewer.
+- Host nhấn **Start** khi có ít nhất 2 Player. Mỗi người có 3 mạng. Đồng hồ chạy từ đề mở đầu **AR**. Mỗi lượt có 10, 15, 20 hoặc 30 giây, mặc định 15.
 - Nhập một từ chứa cụm đề liền nhau, đúng thứ tự, ở bất kỳ vị trí nào. Ví dụ, `party` hợp lệ với `AR`. Có thể nhập chính cụm đề nếu nó là một từ trong bộ từ, như `in` với `IN`. Không lặp từ trong cùng ván.
 - Sai được thử lại trong thời gian còn lại. Đúng thì chuyển lượt. Hết giờ mất một mạng. Host chọn ngẫu nhiên từ danh sách cụm hai chữ trong [game.ts](src/game.ts), loại đề vừa dùng và bỏ qua người đã hết mạng.
 - Người cuối cùng còn mạng thắng. Ván kết thúc hòa khi đạt 300 lượt. Người vào muộn chờ ván sau. Người rời app trong lúc chơi bị loại khi host nhận danh sách mới.
+
+Khi ván kết thúc, bảng xếp hạng chỉ gồm Player, kèm số từ đúng và số mạng. Người còn mạng đứng trước, người bị loại muộn hơn xếp trên người bị loại sớm hơn. Nếu hòa các tiêu chí này, ưu tiên số từ đúng, rồi đến thứ tự ban đầu. Pháo hoa chỉ hiện khi có người thắng và thiết bị cho phép chuyển động. Host nhấn **Back to lobby** để mọi người chọn lại vai trò trước ván tiếp theo.
 
 ## OWNER, GUEST và host
 
@@ -34,7 +37,7 @@ Tài liệu Free4Talk gồm [quy định](https://github.com/daoquangphuong/app-
 | `GUEST` | Người tham gia phiên. Gửi đáp án khi đến lượt, nhận trạng thái từ host. Có thể được bầu làm host. |
 | Host của WordFuse | Một iframe điều phối ván. Chỉ host được chỉnh thời gian trước ván và chơi lại sau khi kết thúc. Host quyết định đề, lượt, mạng và kết quả. |
 
-Free4Talk không tự chuyển vai trò `OWNER` khi người đó rời đi. WordFuse bầu host riêng, vì vậy một `GUEST` có thể điều phối ván. Thứ tự chơi lấy theo danh sách người mở app, tối đa 16 vị trí. Người đầu tiên theo danh sách đi trước.
+Free4Talk không tự chuyển vai trò `OWNER` khi người đó rời đi. WordFuse bầu host riêng, vì vậy một `GUEST` có thể điều phối ván. Thứ tự chơi lấy theo danh sách Player, tối đa 16 vị trí. Người đầu tiên theo danh sách đi trước.
 
 ## Dữ liệu đi từ máy này sang máy khác như thế nào?
 
@@ -49,7 +52,7 @@ Ví dụ, guest B gửi từ cho host A. Các ID và nonce dưới đây chỉ �
 ```json
 {
   "cmd": "MESSAGE", "protocol": "TCP", "to": "A",
-  "data": { "t": "ACT", "term": 0, "round": 0, "turn": 1, "nonce": "demo-1", "action": "paint" }
+  "data": { "t": "ACT", "term": 0, "round": 1, "turn": 1, "nonce": "demo-1", "action": "paint" }
 }
 ```
 
@@ -58,19 +61,19 @@ Iframe A nhận gói từ parent và lấy ID người gửi từ `from` bên ng
 ```json
 {
   "cmd": "MESSAGE", "from": "B",
-  "data": { "t": "ACT", "term": 0, "round": 0, "turn": 1, "nonce": "demo-1", "action": "paint" }
+  "data": { "t": "ACT", "term": 0, "round": 1, "turn": 1, "nonce": "demo-1", "action": "paint" }
 }
 ```
 
 | Gói trong `data.t` | Hướng gửi | Mục đích |
 | --- | --- | --- |
 | `WHO` | Iframe → phòng hoặc host | Tìm host hoặc xin lại trạng thái. Host trả riêng `STATE`. |
-| `ACT` | Guest → host | Đề nghị chấm một từ. Lệnh `!reset` chỉ được xử lý từ host khi đã kết thúc. |
+| `ACT` | Guest → host | Đề nghị chấm một từ. Trong phòng chờ, người tham gia gửi `!player` hoặc `!viewer`, chỉ host được dùng `!start`. Lệnh `!reset` chỉ được xử lý từ host khi đã kết thúc. |
 | `STATE` | Host → một người hoặc cả phòng | Gửi `term, rev, round, s, ms`. `s` chứa cấu hình, trạng thái ván, danh sách và mạng, số lượt, vị trí hiện tại, đề, lịch sử từ đúng và cờ hết giờ. |
 | `PING` | Host → phòng | Gửi `term, rev, ms` sau khoảng 2,5 giây không phát cập nhật. Nếu thiếu phiên bản, guest xin lại `STATE`. |
 | `CAND` | Các iframe còn giữ trạng thái → phòng | Trao đổi `term, rev` khi cần bầu host mới. |
 
-`term` tăng khi đổi host, `round` tăng khi chơi lại, `turn` đếm lượt trong ván và `rev` tăng khi host công bố trạng thái mới. `ms` là thời gian còn lại. Mỗi máy dùng `performance.now()` để đếm ngược tại chỗ, không gửi từng khung hình hay tiếng tích tắc. Độ trễ mạng có thể làm đồng hồ guest lệch nhẹ.
+`term` tăng khi đổi host, `round` tăng khi bắt đầu ván và khi trở về phòng chờ, `turn` đếm lượt trong ván và `rev` tăng khi host công bố trạng thái mới. `ms` là thời gian còn lại. Mỗi máy dùng `performance.now()` để đếm ngược tại chỗ, không gửi từng khung hình hay tiếng tích tắc. Độ trễ mạng có thể làm đồng hồ guest lệch nhẹ.
 
 ### Khởi tạo và chuyển host
 
@@ -85,7 +88,7 @@ Free4Talk cung cấp kênh chuyển tin. Giao thức công khai không mô tả 
 | Nơi kiểm tra | Điều kiện |
 | --- | --- |
 | Adapter nhận tin | Chỉ nhận từ `window.parent` đúng origin Free4Talk. Với `MESSAGE`, kiểm tra phiên đã sẵn sàng, `from` là thành viên khác và `data` là object. |
-| `receive` trên mỗi máy | Giới hạn 12 gói mỗi người gửi trong cửa sổ 1 giây. Bỏ gói nếu `JSON.stringify(data).length` vượt 24.000 đơn vị UTF-16. Đây là giới hạn của game, không phải giới hạn byte của Free4Talk. |
+| `receive` trên mỗi máy | Giới hạn 12 gói mỗi người gửi trong cửa sổ 1 giây, riêng gói `STATE` từ host áp dụng ngưỡng 60. Bỏ gói nếu `JSON.stringify(data).length` vượt 24.000 đơn vị UTF-16. Đây là giới hạn của game, không phải giới hạn byte của Free4Talk. |
 | Giao diện người chơi | Kiểm tra từ trước khi gửi. Nếu sai, xóa ô nhập và hiện lý do. Không gửi từng phím gõ. |
 | `apply` tại host | Kiểm tra thành viên, `term`, `round`, `turn`, nonce chưa dùng cho thao tác được nhận, trạng thái ván, người đến lượt và thời gian còn lại lúc xử lý. Host tự chấm lại từ. Nếu đã hết giờ thì xử lý mất mạng. |
 | `advance` tại host | Cập nhật mạng, lịch sử và lượt. Host tự tính kết quả rồi phát `STATE`. Guest không gửi điểm hoặc số mạng tự khai. |
@@ -115,6 +118,6 @@ Hàm `check` trong [game.ts](src/game.ts) chạy theo thứ tự sau.
 | `npm test` | Luật chơi, gói lặp, sai lượt, trạng thái cũ, vào muộn, đổi host và thu nhỏ với parent mô phỏng. |
 | `npm run build` | Kiểm tra TypeScript và tạo bản tĩnh. |
 | `node test/browser.mjs` | Chrome local, cần preview ở cổng 8080. Kiểm tra giao diện, âm thanh, đồng hồ và hiệu ứng nổ. |
-| `node test/room-browser.mjs` | Sau khi build, chạy bốn iframe Chrome với parent HTTPS giả lập và thử bố cục 16 vị trí. Không kết nối phòng thật. |
+| `node test/results.mjs` | Chrome local với preview cổng 8080. Kiểm tra số người tối thiểu, Viewer, hết mạng, thứ hạng và quay lại phòng chờ. || `node test/room-browser.mjs` | Sau khi build, chạy bốn iframe Chrome với parent HTTPS giả lập và thử bố cục 16 vị trí. Không kết nối phòng thật. |
 
 Trước phát hành, thử ít nhất ba người thật trên cùng bản HTTPS. Kiểm tra gửi từ, đối chiếu lượt và mạng, thu nhỏ, mở lại và cho host rời giữa ván để xác nhận hai người còn lại tiếp tục chơi.

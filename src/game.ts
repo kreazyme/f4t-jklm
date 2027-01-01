@@ -3,22 +3,31 @@ export const prompts =
     " ",
   );
 export const durations = [10, 15, 20, 30];
-export type Player = { id: string; hp: number };
+export type Player = { id: string; hp: number; outAt?: number };
 export type World = {
   seconds: number;
   phase: "ready" | "playing" | "over";
   players: Player[];
+  viewers: string[];
   turn: number;
   index: number;
   prompt: string;
   log: { i: number; w: string }[];
   miss: boolean;
 };
-export function init(ids: string[], seconds = 15): World {
+export function init(
+  ids: string[],
+  seconds = 15,
+  watching: string[] = [],
+): World {
   return {
     seconds,
     phase: "ready",
-    players: ids.slice(0, 16).map((id) => ({ id, hp: 3 })),
+    viewers: ids.filter((id) => watching.includes(id)),
+    players: ids
+      .filter((id) => !watching.includes(id))
+      .slice(0, 16)
+      .map((id) => ({ id, hp: 3 })),
     turn: 0,
     index: 0,
     prompt: "AR",
@@ -41,6 +50,7 @@ export function advance(s: World, word?: string) {
   if (word) {
     s.log.push({ w: word, i: s.index });
   } else p.hp = Math.max(0, p.hp - 1);
+  if (!p.hp) p.outAt ??= s.turn;
   s.turn++;
   const alive = s.players.filter((p) => p.hp);
   if (alive.length <= 1 || s.turn >= 300) {
@@ -65,19 +75,41 @@ export function valid(s: any, words: Set<string>): s is World {
     durations.includes(s.seconds) &&
     ["playing", "ready", "over"].includes(s.phase) &&
     Array.isArray(s.players) &&
-    s.players.length > 0 &&
+    Array.isArray(s.viewers) &&
+    s.viewers.every(
+      (id: unknown) => typeof id === "string" && id.length <= 256,
+    ) &&
+    (s.phase === "ready" || s.players.length >= 2) &&
     s.players.length <= 16 &&
     s.players.every(
       (p: Player) =>
-        typeof p?.id === "string" && p.id.length <= 256 && num(p.hp, 3),
+        typeof p?.id === "string" &&
+        p.id.length <= 256 &&
+        num(p.hp, 3) &&
+        (p.hp ? p.outAt === undefined : num(p.outAt ?? -1, s.turn)),
     ) &&
-    new Set(s.players.map((p: Player) => p.id)).size === s.players.length &&
+    new Set([...s.viewers, ...s.players.map((p: Player) => p.id)]).size ===
+      s.players.length + s.viewers.length &&
     num(s.turn, 300) &&
-    num(s.index, s.players.length - 1) &&
+    num(s.index, Math.max(0, s.players.length - 1)) &&
     prompts.includes(s.prompt) &&
     typeof s.miss === "boolean" &&
     Array.isArray(s.log) &&
     s.log.length <= s.turn &&
     s.log.every((a: any) => num(a?.i, s.players.length - 1) && words.has(a.w))
   );
+}
+
+export function standings(s: World) {
+  const counts = s.players.map(() => 0);
+  for (const entry of s.log) counts[entry.i]++;
+  return s.players
+    .map((p, i) => ({ ...p, i, words: counts[i] }))
+    .sort(
+      (a, b) =>
+        b.hp - a.hp ||
+        (b.outAt ?? 0) - (a.outAt ?? 0) ||
+        b.words - a.words ||
+        a.i - b.i,
+    );
 }

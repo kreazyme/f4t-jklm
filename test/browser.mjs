@@ -15,12 +15,13 @@ try {
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (...args) {
       window.tones++;
-      if (this.type === "triangle") window.ticks.push(performance.now());
+      if (this.type === "triangle" && args[0] <= this.context.currentTime)
+        window.ticks.push(performance.now());
       return start.apply(this, args);
     };
   });
   await page.goto("http://localhost:8080");
-  await page.locator("input").waitFor();
+  await page.getByText("Game lobby").waitFor();
   for (const [width, height] of [
     [1280, 800],
     [375, 770],
@@ -35,6 +36,16 @@ try {
   await page.getByRole("button", { name: "10s" }).click();
   await page.getByRole("button", { name: "4", exact: true }).click();
   await page.getByText("Done").click();
+  await page
+    .getByRole("button", { name: "Viewer", exact: true })
+    .first()
+    .click();
+  await page.getByText("3 players").waitFor();
+  await page
+    .getByRole("button", { name: "Player", exact: true })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Start" }).click();
   assert.equal(await page.locator(".person").count(), 4);
   await page.getByText("10s").waitFor();
   await page.fill("input", "test");
@@ -99,12 +110,12 @@ try {
     .map((t, i) => t - ticks.at(i - 6));
   console.log("Final tick gaps (ms)", gaps);
   assert(gaps.length === 5 && gaps.every((g) => g > 80 && g < 260));
+  assert.equal(await heat(), 0);
   await page.waitForTimeout(230);
   assert.equal(await page.evaluate(() => window.shakes), 1);
   await page.screenshot({ path: "/tmp/wordblast.png" });
   await page.locator(".blast").waitFor({ state: "detached" });
   assert(await page.locator("input").isEnabled());
-  assert.equal(await heat(), 0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator(".blast").waitFor();
   await page.waitForTimeout(250);
