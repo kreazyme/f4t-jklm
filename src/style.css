@@ -1176,3 +1176,55 @@ header {
     font-size: 14px;
   }
 }
+
+.volume {
+  flex: none;
+  width: clamp(54px, 14vw, 110px);
+  height: 30px;
+  margin: 0;
+  accent-color: #ffcf55;
+  cursor: pointer;
+}
+.volume:focus-visible {
+  outline: 2px solid #ad89ff;
+}
+@media (max-width: 720px) {
+  .mode {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  header {
+    padding: 0 3%;
+  }
+  .tools {
+    gap: 4px;
+  }
+  .brand {
+    font-size: 22px;
+  }
+}
+.word-entry.my-turn:not(:has([aria-invalid="true"])) {
+  border-color: #ffcf55;
+  box-shadow:
+    0 0 0 4px #ffcf5526,
+    0 0 24px #ffa53930;
+}
+.live {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.live span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fcf8ff;
+}
+.correct {
+  color: #61dfcc;
+}
+.entries .row::after {
+  content: "✓";
+  color: #61dfcc;
+}

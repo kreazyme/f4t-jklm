@@ -16,6 +16,7 @@ export type View = {
   end: number;
   round: number;
   local: boolean;
+  draft?: { text: string; rejected: boolean };
 };
 type Room = {
   me: { id: string };
@@ -54,7 +55,20 @@ export function play(
     seen = new Set<string>();
   const rates = new Map<string, number[]>();
   const left = () => Math.max(0, Math.round(end - now()));
+  let draft: View["draft"],
+    pendingDraft: View["draft"],
+    sentDraft: View["draft"];
+  let draftKey = "",
+    sequence = 0;
+  const draftRates = new Map<string, number[]>();
   function show() {
+    const key =
+      host && s?.phase === "playing" ? [term, round, s.turn].join("/") : "";
+    if (key !== draftKey) {
+      draftKey = key;
+      draft = pendingDraft = sentDraft = undefined;
+      sequence = 0;
+    }
     render(
       s && host
         ? {
@@ -63,6 +77,7 @@ export function play(
             host,
             me: me(),
             local,
+            draft,
             end,
             round,
           }
@@ -198,13 +213,14 @@ export function play(
   }
   function receive(from: string, d: any) {
     if (!room || !ids().includes(from) || typeof d.t !== "string") return;
+    const bucket = d.t === "DRAFT" ? draftRates : rates;
     const time = now(),
-      rate = (rates.get(from) || []).filter((t) => time - t < 1000);
+      rate = (bucket.get(from) || []).filter((t) => time - t < 1000);
     // Host snapshots aggregate simultaneous lobby actions from up to 16 seats.
     const limit = from === host && d.t === "STATE" ? 60 : 12;
     if (rate.length >= limit) return;
     rate.push(time);
-    rates.set(from, rate);
+    bucket.set(from, rate);
     try {
       if (JSON.stringify(d).length > 24000) return;
     } catch {
@@ -212,9 +228,34 @@ export function play(
     }
     if (d.t === "WHO") {
       if (host === me()) room.send(from, snapshot());
+      // Repeat the active draft for a new viewer after room sync.
+      if (sentDraft && !pendingDraft) pendingDraft = sentDraft;
       return;
     }
     if (!number(d.term)) return;
+    if (d.t === "DRAFT") {
+      if (
+        !draftKey ||
+        !s ||
+        d.term !== term ||
+        d.round !== round ||
+        d.turn !== s.turn ||
+        from !== s.players[s.index].id ||
+        !number(d.seq) ||
+        d.seq <= sequence ||
+        typeof d.text !== "string" ||
+        !/^[a-zA-Z]{0,32}$/.test(d.text) ||
+        typeof d.rejected !== "boolean"
+      )
+        return;
+      sequence = d.seq;
+      draft = {
+        text: d.text,
+        rejected: d.rejected && !!check(s, d.text, words),
+      };
+      show();
+      return;
+    }
     if (d.t === "ACT") {
       apply(from, d);
       return;
@@ -334,6 +375,18 @@ export function play(
       }
       return;
     }
+    if (pendingDraft && draftKey && s.players[s.index].id === me()) {
+      room.broadcast({
+        t: "DRAFT",
+        term,
+        round,
+        turn: s.turn,
+        seq: ++sequence,
+        ...pendingDraft,
+      });
+      sentDraft = pendingDraft;
+      pendingDraft = undefined;
+    }
     if (host === me()) {
       if (s.phase === "playing" && !left()) {
         next();
@@ -389,6 +442,13 @@ export function play(
       }
       s = init(ids(), { ...s, ...change }, s.viewers);
       publish();
+    },
+    preview(text: string, rejected = false) {
+      if (local || !draftKey || !s || s.players[s.index].id !== me()) return;
+      pendingDraft = {
+        text: /^[a-zA-Z]{0,32}$/.test(text) ? text : "",
+        rejected,
+      };
     },
     act(action: string, seat?: string) {
       if (!s || !host) return;

@@ -89,7 +89,7 @@ try {
     frame(id).getByText("Your turn", { exact: true }).waitFor();
   async function submit(id, word) {
     await ready(id);
-    const input = frame(id).locator("input");
+    const input = frame(id).locator(".word-entry input");
     await input.fill(word);
     await input.press("Enter");
   }
@@ -116,15 +116,34 @@ try {
   await frame("b").getByRole("button", { name: "Player", exact: true }).click();
   await frame("a").getByText("3 players").waitFor();
   await frame("a").getByRole("button", { name: "Start" }).click();
-  await submit("a", "test");
+  await ready("a");
+  const waiting = frame("b").getByLabel("English word");
+  assert(await waiting.isEnabled());
+  await waiting.fill("private");
+  await waiting.press("Enter");
+  assert(await frame("b").getByLabel("Submit word").isDisabled());
+  await page.waitForTimeout(220);
+  assert(!(await page.evaluate(() => window.packets.includes("DRAFT"))));
+  const active = frame("a").getByLabel("English word");
+  await active.fill("test");
+  await frame("b").locator(".live.error").getByText("test").waitFor();
+  await active.press("Enter");
+  await frame("c")
+    .getByText(/Rejected/)
+    .waitFor();
   await frame("a").getByText("Include ICE in your word").waitFor();
-  assert.equal(await frame("a").locator("input").inputValue(), "");
+  assert.equal(await frame("a").locator(".word-entry input").inputValue(), "");
   assert.equal(
     await frame("a").locator(".person.current .hearts svg").count(),
     5,
   );
-  await submit("a", "nice");
+  await active.fill("nice");
+  await frame("c").locator(".live.correct").getByText("nice").waitFor();
+  await active.press("Enter");
   await ready("b");
+  assert.equal(await waiting.inputValue(), "private");
+  assert(await frame("b").locator(".my-turn input").isEnabled());
+  assert.equal(await active.inputValue(), "");
   await page.evaluate(() => window.mode("a", "MINIMIZED"));
   const prompt = await frame("b").locator(".bomb span").innerText();
   const answer = words.find(
@@ -141,7 +160,7 @@ try {
       w !== answer &&
       w.includes(thirdPrompt.toLowerCase()),
   );
-  await frame("c").locator("input").fill(third);
+  await frame("c").locator(".word-entry input").fill(third);
   await frame("c").getByRole("button", { name: "Submit word" }).click();
   await ready("a");
   await frame("b").getByText(third, { exact: true }).waitFor();
@@ -149,13 +168,15 @@ try {
   await page.evaluate(() => window.mode("a", "NORMAL"));
   await add("d");
   await frame("d").getByText(answer, { exact: true }).waitFor();
-  assert(await frame("d").locator("input").isDisabled());
+  assert(await frame("d").locator(".word-entry input").isDisabled());
+  await active.fill("preview");
+  await frame("d").locator(".live").getByText("preview").waitFor();
   await drop("a");
   await frame("b").getByText("Out", { exact: true }).waitFor();
   await ready("b");
   await add("a");
   await frame("a").getByText(answer, { exact: true }).waitFor();
-  assert(await frame("a").locator("input").isDisabled());
+  assert(await frame("a").locator(".word-entry input").isDisabled());
   await drop("c");
   await frame("b").getByText("You win!").waitFor();
   await frame("d").getByText("Leaderboard").waitFor();

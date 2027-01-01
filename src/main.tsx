@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { unlockSound, closeSound, muteSound, sound } from "./sound";
+import { unlockSound, closeSound, setVolume, muteSound, sound } from "./sound";
 import { Explosion } from "./Explosion";
 import { createRoot } from "react-dom/client";
 import {
@@ -22,7 +22,14 @@ import "./style.css";
 import { play, type View } from "./room";
 import { Fireworks } from "./Fireworks";
 import { Play, Eye, Crown, Trophy, Users } from "lucide-react";
-import { check, durations, standings, levels, lifeOptions } from "./game";
+import {
+  currentDifficulty,
+  check,
+  durations,
+  standings,
+  levels,
+  lifeOptions,
+} from "./game";
 const colors = ["#aa8aff", "#61dfcc", "#ffac70", "#fb80ae"];
 let quiet = false,
   hidden = false;
@@ -310,12 +317,14 @@ function Results({ v, reset }: { v: View; reset: () => void }) {
   );
 }
 function Board({
+  preview,
   v,
   words,
   act,
 }: {
   v: View;
   words: Set<string>;
+  preview: (text: string, rejected?: boolean) => void;
   act: (w: string) => void;
 }) {
   const { world: s, me, host, local } = v;
@@ -355,6 +364,7 @@ function Board({
     const msg = check(s, text, words);
     warn(msg);
     if (msg) {
+      preview(text, true);
       sound("wrong");
       set("");
       field.current?.focus();
@@ -370,12 +380,17 @@ function Board({
   }
   const watching = !local && !s.players.some((a) => a.id === me && a.hp);
   const name = (i: number) => <Name id={s.players[i].id} v={v} centered />;
+  const wasMine = useRef(mine);
   useEffect(() => {
-    set("");
+    if (wasMine.current || over) set("");
+    else if (mine && text) preview(text);
+    wasMine.current = mine;
     warn("");
 
     if (mine && !over) field.current?.focus();
   }, [v.round, s.turn, mine, over]);
+  const live = v.draft;
+  const invalid = live && check(s, live.text, words);
   const count = s.players.length;
   const startAngle = count === 2 ? 180 : count === 4 ? 225 : -90;
   const target = startAngle + (360 * s.index) / count;
@@ -510,6 +525,15 @@ function Board({
                 <>
                   Type a word containing <em>{s.prompt}</em>
                 </>
+              ) : live && (live.text || live.rejected) ? (
+                <span className={"live " + (invalid ? "error" : "correct")}>
+                  <span>{live.text || "…"}</span>
+                  {live.rejected
+                    ? "✗ Rejected"
+                    : invalid
+                      ? "✗ Invalid"
+                      : "✓ Valid"}
+                </span>
               ) : watching ? (
                 "Watching · Join next round"
               ) : (
@@ -518,7 +542,7 @@ function Board({
             </div>
             <div
               ref={entry}
-              className="word-entry"
+              className={"word-entry" + (mine ? " my-turn" : "")}
               role="group"
               aria-label="Answer"
             >
@@ -538,13 +562,20 @@ function Board({
                 aria-invalid={!!error}
                 value={text}
                 maxLength={32}
-                disabled={!mine}
+                disabled={watching}
                 onChange={(e) => {
+                  if (mine) preview(e.target.value);
                   set(e.target.value);
                   warn("");
                 }}
                 aria-label="English word"
-                placeholder={mine ? "Type your word…" : "Watching…"}
+                placeholder={
+                  mine
+                    ? "Type your word…"
+                    : watching
+                      ? "Watching…"
+                      : "Prepare a word…"
+                }
                 spellCheck={false}
                 autoComplete="off"
                 autoCapitalize="off"
@@ -559,7 +590,19 @@ function Board({
               </button>
             </div>
             <div className={"note " + (error ? "error" : "")} role="status">
-              {error || (s.miss ? "Time’s up! One life lost." : "")}
+              {error ||
+                (blast ? (
+                  "Time’s up! One life lost."
+                ) : (
+                  <>
+                    {currentDifficulty(s)}
+                    {!local &&
+                      !watching &&
+                      (mine
+                        ? " · Typing is public"
+                        : " · Private until your turn")}
+                  </>
+                ))}
             </div>
           </>
         )}
@@ -592,6 +635,7 @@ function App() {
   const [v, show] = useState<View | null>(null),
     [settings, openSettings] = useState(false),
     [help, toggle] = useState(false),
+    [volume, changeVolume] = useState(100),
     [muted, silence] = useState(false),
     [step, progress] = useState("Loading dictionary…"),
     [slow, setSlow] = useState(false),
@@ -688,6 +732,26 @@ function App() {
           >
             {muted ? <VolumeX /> : <Volume2 />}
           </button>
+          <input
+            className="volume"
+            type="range"
+            aria-label="Volume"
+            min="0"
+            max="100"
+            value={muted ? 0 : volume}
+            aria-valuetext={(muted ? 0 : volume) + "%"}
+            onChange={(e) => {
+              const value = e.currentTarget.valueAsNumber;
+              quiet = value === 0;
+              silence(quiet);
+              if (value) {
+                changeVolume(value);
+                setVolume(value / 100);
+              }
+              muteSound(quiet || hidden);
+              unlockSound();
+            }}
+          />
           <button aria-label="How to play" onClick={() => toggle(true)}>
             <CircleHelp />
           </button>
@@ -700,7 +764,12 @@ function App() {
             act={(command, seat) => game.current?.act(command, seat)}
           />
         ) : (
-          <Board v={v} words={dict.current} act={(w) => game.current?.act(w)} />
+          <Board
+            preview={(text, rejected) => game.current?.preview(text, rejected)}
+            v={v}
+            words={dict.current}
+            act={(w) => game.current?.act(w)}
+          />
         )
       ) : (
         <div className="loading" role="status">
@@ -746,7 +815,7 @@ function App() {
                 </button>
               ))}
             </div>
-            <p>Difficulty</p>
+            <p>Starting difficulty</p>
             <div className="options" role="group" aria-label="Difficulty">
               {levels.map((level) => (
                 <button
@@ -820,6 +889,12 @@ function App() {
             <p>
               Use the letters in order, side by side. For AR, try <em>pARty</em>
               . Short English words like <em>in</em> count for IN. No repeats.
+            </p>
+            <p>
+              Difficulty increases every {2 * (v?.world.players.length || 2)}{" "}
+              turns up to Hard.
+              {window !== parent &&
+                " Everyone sees the active player’s typing. Prepare your word privately until your turn."}
             </p>
             <p>
               Choose Player to compete or Viewer to watch. The host starts the

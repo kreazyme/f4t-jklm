@@ -48,16 +48,18 @@ try {
   await page.getByRole("button", { name: "Start" }).click();
   assert.equal(await page.locator(".person").count(), 4);
   await page.getByText("10s").waitFor();
-  await page.fill("input", "test");
-  await page.press("input", "Enter");
+  await page.fill(".word-entry input", "test");
+  await page.press(".word-entry input", "Enter");
   await page.getByText("Include AR in your word").waitFor();
-  assert.equal(await page.locator("input").inputValue(), "");
+  assert.equal(await page.locator(".word-entry input").inputValue(), "");
   assert(
-    await page.locator("input").evaluate((el) => el === document.activeElement),
+    await page
+      .locator(".word-entry input")
+      .evaluate((el) => el === document.activeElement),
   );
   await page.screenshot({ path: "/tmp/word4.png" });
-  await page.fill("input", "ar");
-  await page.press("input", "Enter");
+  await page.fill(".word-entry input", "ar");
+  await page.press(".word-entry input", "Enter");
   await page.getByText("Player 2’s turn").waitFor();
   await page.waitForFunction(
     () =>
@@ -90,11 +92,15 @@ try {
   );
   assert((await tones()) > before);
   const early = await heat();
+  const slider = page.getByRole("slider");
+  await slider.fill("35");
   await page.getByLabel("Toggle sound").click();
+  assert.equal(await slider.inputValue(), "0");
   const muted = await tones();
   await page.getByText("7s", { exact: true }).waitFor();
   assert.equal(await tones(), muted);
   await page.getByLabel("Toggle sound").click();
+  assert.equal(await slider.inputValue(), "35");
   await page.getByText("2s", { exact: true }).waitFor();
   assert((await heat()) > early);
   await page.waitForTimeout(460);
@@ -115,7 +121,7 @@ try {
   assert.equal(await page.evaluate(() => window.shakes), 1);
   await page.screenshot({ path: "/tmp/wordblast.png" });
   await page.locator(".blast").waitFor({ state: "detached" });
-  assert(await page.locator("input").isEnabled());
+  assert(await page.locator(".word-entry input").isEnabled());
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator(".blast").waitFor();
   await page.waitForTimeout(250);

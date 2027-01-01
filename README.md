@@ -22,7 +22,10 @@ Tài liệu Free4Talk gồm [quy định](https://github.com/daoquangphuong/app-
 ## Luật chơi
 
 - Trong phòng chờ, chọn **Player** để chơi hoặc **Viewer** để xem. Khi chơi chung máy, chọn vai trò cho từng vị trí. Trong Free4Talk, mỗi người chỉ đổi được vai trò của mình. Host có thể là Viewer.
-- Host nhấn **Start** khi có ít nhất 2 Player. Trong **Game settings**, host chọn 1–5 mạng mỗi người (mặc định 3) và độ khó. Đồng hồ chạy ngay từ lượt đầu tiên. Mỗi lượt có 10, 15, 20 hoặc 30 giây, mặc định 15.
+- Host nhấn **Start** khi có ít nhất 2 Player. Trong **Game settings**, host chọn 1–5 mạng mỗi người (mặc định 3) và độ khó ban đầu. Đồng hồ chạy ngay từ lượt đầu tiên. Mỗi lượt có 10, 15, 20 hoặc 30 giây, mặc định 15.
+- Cứ sau `2 × số Player ban đầu` lượt, độ khó tăng một bậc từ Easy lên Medium rồi Hard và dừng ở Hard. Ví dụ với 3 người bắt đầu ở Easy, lượt 7 chuyển sang Medium, lượt 13 chuyển sang Hard. Thời gian mỗi lượt giữ nguyên.
+- Trên Free4Talk, Player có thể gõ trước khi chờ. Bản nháp riêng tư đến khi tới lượt, lúc đó ô nhập sáng vàng và cả phòng thấy chữ đang gõ cùng trạng thái hợp lệ. Chỉ người tới lượt mới gửi được đáp án. Viewer và người bị loại chỉ xem.
+- Thanh âm lượng điều chỉnh hiệu ứng trên từng thiết bị. Bật lại loa sẽ khôi phục mức âm lượng trước khi tắt.
 - Nhập một từ chứa cụm đề liền nhau, đúng thứ tự, ở bất kỳ vị trí nào. Ví dụ, `party` hợp lệ với `AR`. Có thể nhập chính cụm đề nếu nó là một từ trong bộ từ, như `in` với `IN`. Không lặp từ trong cùng ván.
 - Sai được thử lại trong thời gian còn lại. Đúng thì chuyển lượt. Hết giờ mất một mạng. Host chọn ngẫu nhiên từ danh sách cụm của độ khó đang chọn trong [game.ts](src/game.ts), loại đề vừa dùng và bỏ qua người đã hết mạng.
 - Người cuối cùng còn mạng thắng. Ván kết thúc hòa khi đạt 300 lượt. Người vào muộn chờ ván sau. Người rời app trong lúc chơi bị loại khi host nhận danh sách mới.
@@ -78,6 +81,7 @@ Iframe A nhận gói từ parent và lấy ID người gửi từ `from` bên ng
 | `WHO` | Iframe → phòng hoặc host | Tìm host hoặc xin lại trạng thái. Host trả riêng `STATE`. |
 | `ACT` | Guest → host | Đề nghị chấm một từ. Trong phòng chờ, người tham gia gửi `!player` hoặc `!viewer`, chỉ host được dùng `!start`. Lệnh `!reset` chỉ được xử lý từ host khi đã kết thúc. |
 | `STATE` | Host → một người hoặc cả phòng | Gửi `term, rev, round, s, ms`. `s` chứa cấu hình, trạng thái ván, danh sách và mạng, số lượt, vị trí hiện tại, đề, lịch sử từ đúng và cờ hết giờ. |
+| `DRAFT` | Player đến lượt → phòng | Tối đa một bản cập nhật mỗi 100 ms. Máy nhận kiểm tra người gửi, `term, round, turn, seq` và tự kiểm tra từ. Chỉ chia sẻ tối đa 32 chữ cái tiếng Anh. Bản nháp và cờ `rejected` chỉ phục vụ hiển thị, không ghi vào lịch sử hay thay đổi lượt. |
 | `PING` | Host → phòng | Gửi `term, rev, ms` sau khoảng 2,5 giây không phát cập nhật. Nếu thiếu phiên bản, guest xin lại `STATE`. |
 | `CAND` | Các iframe còn giữ trạng thái → phòng | Trao đổi `term, rev` khi cần bầu host mới. |
 
@@ -96,7 +100,7 @@ Free4Talk cung cấp kênh chuyển tin. Giao thức công khai không mô tả 
 | Nơi kiểm tra | Điều kiện |
 | --- | --- |
 | Adapter nhận tin | Chỉ nhận từ `window.parent` đúng origin Free4Talk. Với `MESSAGE`, kiểm tra phiên đã sẵn sàng, `from` là thành viên khác và `data` là object. |
-| `receive` trên mỗi máy | Giới hạn 12 gói mỗi người gửi trong cửa sổ 1 giây, riêng gói `STATE` từ host áp dụng ngưỡng 60. Bỏ gói nếu `JSON.stringify(data).length` vượt 24.000 đơn vị UTF-16. Đây là giới hạn của game, không phải giới hạn byte của Free4Talk. |
+| `receive` trên mỗi máy | Giới hạn 12 gói mỗi người gửi trong cửa sổ 1 giây, đếm riêng `DRAFT`. Gói `STATE` từ host áp dụng ngưỡng 60. Bỏ gói nếu `JSON.stringify(data).length` vượt 24.000 đơn vị UTF-16. Đây là giới hạn của game, không phải giới hạn byte của Free4Talk. |
 | Giao diện người chơi | Kiểm tra từ trước khi gửi. Nếu sai, xóa ô nhập và hiện lý do. Không gửi từng phím gõ. |
 | `apply` tại host | Kiểm tra thành viên, `term`, `round`, `turn`, nonce chưa dùng cho thao tác được nhận, trạng thái ván, người đến lượt và thời gian còn lại lúc xử lý. Host tự chấm lại từ. Nếu đã hết giờ thì xử lý mất mạng. |
 | `advance` tại host | Cập nhật mạng, lịch sử và lượt. Host tự tính kết quả rồi phát `STATE`. Guest không gửi điểm hoặc số mạng tự khai. |

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  currentDifficulty,
   init,
   advance,
   check,
@@ -229,4 +230,26 @@ test("standings exclude viewers and rank by survival before word count", () => {
       ["b", 0],
     ],
   );
+});
+
+test("difficulty rises every two turns per starting player and caps at Hard", () => {
+  for (const difficulty of levels) {
+    const s = init(["a", "b", "c"], { ...defaults, difficulty }, ["c"]);
+    for (let i = 0; i < 12; i++) {
+      assert.equal(
+        currentDifficulty(s),
+        levels[Math.min(2, levels.indexOf(difficulty) + Math.floor(i / 4))],
+      );
+      assert(valid(s, words));
+      advance(
+        s,
+        [...words].find((w) => !check(s, w, words))!,
+      );
+    }
+  }
+  const s = init(["a", "b"], { ...defaults, lives: 2 });
+  advance(s, "party");
+  for (let i = 0; i < 3; i++) advance(s);
+  assert.equal(s.phase, "over");
+  assert(valid(s, words));
 });

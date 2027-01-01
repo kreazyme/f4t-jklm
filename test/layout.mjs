@@ -104,7 +104,7 @@ try {
   await page.evaluate(() => window.populate(4));
   await frame.getByText("4 players").waitFor();
   await start.click();
-  await check("arena", frame.locator("input"));
+  await check("arena", frame.locator(".word-entry input"));
   assert.deepEqual(issues, []);
   console.log("Lobby and game layout OK");
 } finally {

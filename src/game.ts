@@ -71,6 +71,12 @@ export function check(s: World, input: string, words: Set<string>) {
   if (s.log.some((a) => a.w === w)) return "Word already played";
   return "";
 }
+export function currentDifficulty(s: World, turn = s.turn) {
+  const steps = Math.floor(turn / (2 * Math.max(1, s.players.length)));
+  return levels[
+    Math.min(levels.length - 1, levels.indexOf(s.difficulty) + steps)
+  ];
+}
 export function advance(s: World, word?: string) {
   const p = s.players[s.index];
   s.miss = !word;
@@ -90,7 +96,7 @@ export function advance(s: World, word?: string) {
   }
   do s.index = (s.index + 1) % s.players.length;
   while (!s.players[s.index].hp);
-  const pool = pools[s.difficulty].filter((x) => x !== s.prompt);
+  const pool = pools[currentDifficulty(s)].filter((x) => x !== s.prompt);
   s.prompt = pool[Math.floor(Math.random() * pool.length)];
   s.phase = "playing";
 }
@@ -119,7 +125,11 @@ export function valid(s: any, words: Set<string>): s is World {
       s.players.length + s.viewers.length &&
     num(s.turn, 300) &&
     num(s.index, Math.max(0, s.players.length - 1)) &&
-    pools[s.difficulty as Settings["difficulty"]].includes(s.prompt) &&
+    (pools[currentDifficulty(s)].includes(s.prompt) ||
+      // A final move increments turn without drawing another prompt.
+      (s.phase === "over" &&
+        s.turn > 0 &&
+        pools[currentDifficulty(s, s.turn - 1)].includes(s.prompt))) &&
     typeof s.miss === "boolean" &&
     Array.isArray(s.log) &&
     s.log.length <= s.turn &&

@@ -2,19 +2,25 @@
 let ctx: AudioContext | undefined;
 let output: GainNode | undefined;
 let muted = false;
+let volume = 1;
+export function setVolume(level: number) {
+  volume = level;
+  if (output && !muted) output.gain.value = volume;
+}
 
 export function unlockSound() {
   if (muted || !window.AudioContext) return;
   if (!ctx) {
     ctx = new AudioContext();
     output = ctx.createGain();
+    output.gain.value = volume;
     output.connect(ctx.destination);
   }
   if (ctx.state === "suspended") void ctx.resume();
 }
 export function muteSound(value: boolean) {
   muted = value;
-  if (output) output.gain.value = value ? 0 : 1;
+  if (output) output.gain.value = value ? 0 : volume;
 }
 export function closeSound() {
   void ctx?.close();
