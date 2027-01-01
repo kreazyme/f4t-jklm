@@ -33,20 +33,20 @@ Tài liệu Free4Talk gồm [quy định](https://github.com/daoquangphuong/app-
 
 ### Bộ đề tự sinh
 
-Trước `npm run dev`, `npm test` và `npm run build`, [prompts.mjs](prompts.mjs) duyệt từ điển cục bộ và đếm số từ khác nhau chứa từng cụm 2 hoặc 3 chữ liên tiếp. Mỗi từ chỉ đóng góp một lần cho mỗi cụm. Có 3.156 đề đạt ngưỡng 100 từ. File `src/prompts.generated.ts` được sinh tự động, không cần API.
+Trước `npm run dev`, `npm test` và `npm run build`, [prompts.mjs](prompts.mjs) duyệt từ điển cục bộ và đếm số từ khác nhau chứa từng cụm 2 hoặc 3 chữ liên tiếp. Mỗi từ chỉ đóng góp một lần cho mỗi cụm. Có 3.164 đề đạt ngưỡng 100 từ. File `src/prompts.generated.ts` được sinh tự động, không cần API.
 
 | Mức | Nhóm | Số từ chứa cụm | Số đề |
 | --- | --- | ---: | ---: |
 | 1 | Easy | ≥ 7.000 | 112 |
-| 2 | Easy | 3.500–6.999 | 119 |
+| 2 | Easy | 3.500–6.999 | 121 |
 | 3 | Medium | 2.200–3.499 | 132 |
 | 4 | Medium | 1.500–2.199 | 157 |
 | 5 | Medium | 1.000–1.499 | 244 |
-| 6 | Hard | 650–999 | 338 |
-| 7 | Hard | 450–649 | 372 |
-| 8 | Hard | 301–449 | 441 |
+| 6 | Hard | 650–999 | 340 |
+| 7 | Hard | 450–649 | 373 |
+| 8 | Hard | 301–449 | 442 |
 | 9 | Expert | 180–300 | 571 |
-| 10 | Expert | 100–179 | 670 |
+| 10 | Expert | 100–179 | 672 |
 
 Trong mỗi mức, mỗi đáp án dài tối đa 6 chữ cộng 1 điểm cho cụm. Mỗi đáp án thuộc danh sách từ quen thuộc tự chọn trong script cộng thêm 20 điểm. Host bốc ngẫu nhiên hai lần từ các đề chưa dùng của mức hiện tại rồi lấy đề xếp cao hơn. Đây là cách ưu tiên từ dễ nghĩ ra, chưa đo tần suất hội thoại. Mức khởi đầu được giữ khi quay lại phòng chờ.
 
@@ -122,7 +122,7 @@ Free4Talk cung cấp kênh chuyển tin. Giao thức công khai không mô tả 
 
 ## Từ điển và thuật toán tìm kiếm
 
-[public/words.txt](public/words.txt) có **273.720 từ**. [dictionary.mjs](dictionary.mjs) tải [Letterpress Words tại commit cố định](https://github.com/lorenbrichter/Words/blob/f4976d6a6d34beb431dec8d4b443a138f4dc8bee/Words/en.txt), kiểm SHA-256 của tệp nguồn, chuyển chữ thường, giữ chuỗi 1–32 ký tự ASCII a–z, lọc bằng `bad-words` và biểu thức chính quy, loại trùng rồi sắp xếp. Xem [giấy phép CC0](public/CC0.txt). Bộ lọc tự động cần được rà soát trước khi phát hành.
+[public/words.txt](public/words.txt) chứa nguyên bản **274.926 từ** của [Letterpress Words tại commit cố định](https://github.com/lorenbrichter/Words/blob/f4976d6a6d34beb431dec8d4b443a138f4dc8bee/Words/en.txt). [dictionary.mjs](dictionary.mjs) kiểm tra SHA-256 trước khi ghi nguyên tệp. Game chấp nhận cả từ nhạy cảm nếu đáp ứng luật chơi. Xem [giấy phép CC0](public/CC0.txt).
 
 Chạy `node dictionary.mjs` khi muốn tạo lại tệp. Bản build dùng tệp có sẵn. Mỗi iframe tải `./words.txt` một lần khi khởi động và tạo `Set<string>` trong bộ nhớ. Nên dùng cùng bản build cho cả phòng vì các máy đều kiểm tra từ trong lịch sử. Từ điển công khai và không được gửi qua gói game.
 

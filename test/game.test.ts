@@ -13,9 +13,22 @@ import {
   valid,
 } from "../src/game";
 import { play, type View } from "../src/room";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
-const words = new Set(readFileSync("public/words.txt", "utf8").split("\n"));
+const raw = readFileSync("public/words.txt");
+const words = new Set(raw.toString().trim().split("\n"));
+test("dictionary matches the original Letterpress file without exclusions", () => {
+  assert.equal(
+    createHash("sha256").update(raw).digest("hex"),
+    "b78af5ad2f66bed4e64fd48334af7d5620a91c45e7a578c084b9b72f9abcd5dd",
+  );
+  const s = init(["a", "b"]);
+  s.prompt = "AS";
+  assert.equal(check(s, "ass", words), "");
+  s.prompt = "GR";
+  assert.equal(check(s, "grape", words), "");
+});
 test("word rules, lives and prompt supply", () => {
   const s = init(["a", "b"]);
   s.prompt = "AR";

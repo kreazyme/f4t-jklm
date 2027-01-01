@@ -720,7 +720,7 @@ function App() {
       progress,
     );
     const controller = new AbortController();
-    fetch("./words.txt", { signal: controller.signal })
+    fetch("./words.txt?v=b78af5ad", { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw Error();
         return r.text();
