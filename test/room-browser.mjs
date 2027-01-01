@@ -97,6 +97,9 @@ try {
     await add(id);
     await frame(id).getByText("Game lobby").waitFor();
     if (id === "a") {
+      assert.equal(await frame(id).locator("title").textContent(), "JKLM");
+      assert.equal(await frame(id).locator(".brand").innerText(), "JKLM");
+      await frame(id).locator(".mascot").evaluate(async (img) => img.decode());
       assert(
         await frame(id).getByRole("button", { name: "Start" }).isDisabled(),
       );

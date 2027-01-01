@@ -1,4 +1,4 @@
-# WordFuse
+# JKLM
 
 Game tìm từ tiếng Anh theo lượt, viết bằng React, TypeScript và Vite. Chơi chung máy với 2–4 người hoặc chơi trong phòng Free4Talk với 2–16 người.
 
@@ -58,9 +58,9 @@ Khi ván kết thúc, bảng xếp hạng chỉ gồm Player, kèm số từ đ�
 | --- | --- |
 | `OWNER` | Người mở phiên app theo Free4Talk. Được ưu tiên khởi tạo ván khi chưa có host. |
 | `GUEST` | Người tham gia phiên. Gửi đáp án khi đến lượt, nhận trạng thái từ host. Có thể được bầu làm host. |
-| Host của WordFuse | Một iframe điều phối ván. Chỉ host được chỉnh thời gian, số mạng và độ khó trước ván và chơi lại sau khi kết thúc. Host quyết định đề, lượt, mạng và kết quả. |
+| Host của JKLM | Một iframe điều phối ván. Chỉ host được chỉnh thời gian, số mạng và độ khó trước ván và chơi lại sau khi kết thúc. Host quyết định đề, lượt, mạng và kết quả. |
 
-Free4Talk không tự chuyển vai trò `OWNER` khi người đó rời đi. WordFuse bầu host riêng, vì vậy một `GUEST` có thể điều phối ván. Thứ tự chơi lấy theo danh sách Player, tối đa 16 vị trí. Người đầu tiên theo danh sách đi trước.
+Free4Talk không tự chuyển vai trò `OWNER` khi người đó rời đi. JKLM bầu host riêng, vì vậy một `GUEST` có thể điều phối ván. Thứ tự chơi lấy theo danh sách Player, tối đa 16 vị trí. Người đầu tiên theo danh sách đi trước.
 
 ## Dữ liệu đi từ máy này sang máy khác như thế nào?
 
@@ -107,7 +107,7 @@ Iframe A nhận gói từ parent và lấy ID người gửi từ `from` bên ng
 
 ## Bên nào kiểm tra dữ liệu?
 
-Free4Talk cung cấp kênh chuyển tin. Giao thức công khai không mô tả việc máy chủ Free4Talk chấm đáp án WordFuse. Các bước dưới đây chạy trong trình duyệt.
+Free4Talk cung cấp kênh chuyển tin. Giao thức công khai không mô tả việc máy chủ Free4Talk chấm đáp án JKLM. Các bước dưới đây chạy trong trình duyệt.
 
 | Nơi kiểm tra | Điều kiện |
 | --- | --- |

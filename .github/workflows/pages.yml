@@ -1,4 +1,4 @@
-name: Deploy WordFuse to GitHub Pages
+name: Deploy JKLM to GitHub Pages
 
 on:
   push:

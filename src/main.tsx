@@ -202,7 +202,7 @@ function Lobby({
     <main className="prelude lobby">
       <section className="roomCard">
         <div className="lobbyIntro">
-          <img className="mascot" src="./fuse.svg" alt="" />
+          <img className="mascot" src="./bomb.svg" alt="" />
           <h1>Game lobby</h1>
           <div className="facts">
             <span>
@@ -525,7 +525,7 @@ function Board({
             <div className="halo" />
             <div className="bomb" ref={bomb}>
               <img
-                src="./fuse.svg"
+                src="./bomb.svg"
                 alt=""
                 style={{ transform: "rotate(" + heading + "deg)" }}
               />
@@ -738,7 +738,9 @@ function App() {
       <header>
         <div className="brand">
           <Zap fill="#ffcf55" strokeWidth={2.6} />
-          Word<span>Fuse</span>
+          <div>
+            JK<span>LM</span>
+          </div>
         </div>
         <div className="tools">
           <div className="mode">
@@ -808,7 +810,7 @@ function App() {
           <p>{fail ? "Could not load the dictionary." : step}</p>
           {(slow || fail) && (
             <>
-              <p>Close WordFuse and open it again from the App Store.</p>
+              <p>Close JKLM and open it again from the App Store.</p>
               <button
                 className="again"
                 onClick={() => window.location.reload()}
