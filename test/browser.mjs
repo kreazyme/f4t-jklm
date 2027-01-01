@@ -6,9 +6,16 @@ try {
   page.on("pageerror", console.error);
   await page.addInitScript(() => {
     window.tones = 0;
+    window.ticks = [];
+    window.shakes = 0;
+    document.addEventListener("animationstart", (e) => {
+      if (e.animationName === "screenShake" && e.target.id === "root")
+        window.shakes++;
+    });
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (...args) {
       window.tones++;
+      if (this.type === "triangle") window.ticks.push(performance.now());
       return start.apply(this, args);
     };
   });
@@ -85,11 +92,23 @@ try {
   assert((await tones()) > muted);
   await page.getByText("Time’s up! One life lost.").waitFor();
   await page.locator(".blast").waitFor();
+  const ticks = await page.evaluate(() => window.ticks);
+  const gaps = ticks
+    .slice(-6)
+    .slice(1)
+    .map((t, i) => t - ticks.at(i - 6));
+  console.log("Final tick gaps (ms)", gaps);
+  assert(gaps.length === 5 && gaps.every((g) => g > 80 && g < 260));
   await page.waitForTimeout(230);
+  assert.equal(await page.evaluate(() => window.shakes), 1);
   await page.screenshot({ path: "/tmp/wordblast.png" });
   await page.locator(".blast").waitFor({ state: "detached" });
   assert(await page.locator("input").isEnabled());
   assert.equal(await heat(), 0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator(".blast").waitFor();
+  await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(() => window.shakes), 1);
   console.log("Browser OK");
 } finally {
   await browser.close();

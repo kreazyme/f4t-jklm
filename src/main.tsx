@@ -66,6 +66,26 @@ function useCountdown(v: View) {
     );
     return () => clearTimeout(timer);
   }, [end, active, left, turn]);
+  // Keep the visual pulse on whole seconds. Fit extra ticks between those beats.
+  useEffect(() => {
+    if (!active || left < 1 || left > 6) return;
+    const beats = left === 1 ? 6 : left === 2 ? 4 : left <= 4 ? 3 : 2;
+    const start = end - left * 1000;
+    const timers: number[] = [];
+    for (let i = 1; i < beats; i++) {
+      const at = start + (i * 1000) / beats;
+      const delay = at - performance.now();
+      if (delay <= 0) continue;
+      timers.push(
+        window.setTimeout(() => {
+          // Skip stale clicks after a throttled tab wakes up.
+          if (performance.now() - at < 90 && !hidden)
+            sound(left <= 4 ? "alert" : "tick");
+        }, delay),
+      );
+    }
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [active, end, left, turn]);
   const last = useRef({ turn, left });
   const bomb = useRef<HTMLDivElement>(null);
   useEffect(() => {
